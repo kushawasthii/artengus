@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useEffectEvent } from 'react';
 import {
   Play,
   ArrowLeft,
@@ -22,6 +22,7 @@ import {
   EMBED_SERVERS,
   AUDIO_LANGUAGES,
   PLAYER_COLORS,
+  PLAYER_SANDBOX,
   PLAYER_SHORTCUTS,
   buildEmbedUrl,
   buildIframeSnippet,
@@ -42,8 +43,9 @@ const DEFAULT_PREFS = {
 
 export default function CinemaPlayer({
   media,
-  initialSeason = 1,
-  initialEpisode = 1,
+  initialSeason: currentSeason = 1,
+  syncEpisode,
+  initialEpisode: currentEpisode = 1,
   onClose,
   onProgressUpdate,
   apiKey,
@@ -60,8 +62,7 @@ export default function CinemaPlayer({
     };
   });
 
-  const [currentSeason, setCurrentSeason] = useState(initialSeason);
-  const [currentEpisode, setCurrentEpisode] = useState(initialEpisode);
+  const setCurrentEpisode = episode => syncEpisode(currentSeason, episode);
   const [seasons, setSeasons] = useState(() =>
     (media.seasons || [])
       .filter((s) => s.season_number > 0)
@@ -117,11 +118,8 @@ export default function CinemaPlayer({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showColorMenu, showShortcuts]);
 
-  // Reset season/episode if media prop changes
-  useEffect(() => {
-    setCurrentSeason(initialSeason);
-    setCurrentEpisode(initialEpisode);
-  }, [media.id, initialSeason, initialEpisode]);
+
+  const jumpToEpisode = useEffectEvent(setCurrentEpisode);
 
   // Notify parent when watching episode changes
   useEffect(() => {
@@ -176,7 +174,7 @@ export default function CinemaPlayer({
           setEpisodes(loaded);
           if (jumpToLastEpisodeRef.current && loaded.length > 0) {
             jumpToLastEpisodeRef.current = false;
-            setCurrentEpisode(loaded[loaded.length - 1].episode_number);
+            jumpToEpisode(loaded[loaded.length - 1].episode_number);
           }
         }
       } catch (err) {
@@ -241,8 +239,7 @@ export default function CinemaPlayer({
     if (currentEpIndex >= 0 && currentEpIndex < episodes.length - 1) {
       setCurrentEpisode(episodes[currentEpIndex + 1].episode_number);
     } else if (hasNextSeason) {
-      setCurrentSeason(seasons[currentSeasonIndex + 1].season_number);
-      setCurrentEpisode(1);
+      syncEpisode(seasons[currentSeasonIndex + 1].season_number, 1);
     }
   };
 
@@ -251,15 +248,14 @@ export default function CinemaPlayer({
       setCurrentEpisode(episodes[currentEpIndex - 1].episode_number);
     } else if (hasPrevSeason) {
       jumpToLastEpisodeRef.current = true;
-      setCurrentSeason(seasons[currentSeasonIndex - 1].season_number);
+      syncEpisode(seasons[currentSeasonIndex - 1].season_number, 1);
     }
   };
 
   const handleSeasonSelect = (e) => {
     const nextSeason = parseInt(e.target.value, 10);
     jumpToLastEpisodeRef.current = false;
-    setCurrentSeason(nextSeason);
-    setCurrentEpisode(1);
+    syncEpisode(nextSeason, 1);
   };
 
   const handleCycleServer = () => {
@@ -554,6 +550,7 @@ export default function CinemaPlayer({
           )}
 
           <iframe
+            sandbox={PLAYER_SANDBOX}
             key={`${embedUrl}-${reloadNonce}`}
             src={embedUrl}
             title={`Streaming ${title}`}

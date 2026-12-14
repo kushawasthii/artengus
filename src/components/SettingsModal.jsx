@@ -74,7 +74,6 @@ export default function SettingsModal({
       quickType === 'tv' ? Math.max(1, parseInt(quickSeason, 10) || 1) : 1,
       quickType === 'tv' ? Math.max(1, parseInt(quickEpisode, 10) || 1) : 1
     );
-    onClose();
   };
 
   const handleCopySyncCode = async () => {
@@ -149,7 +148,7 @@ export default function SettingsModal({
           <div>
             <p style={{ fontWeight: '700', color: '#fff', fontSize: '0.8rem' }}>How it works</p>
             <p style={{ color: '#a5a5b5', fontSize: '0.75rem', marginTop: '3px' }}>
-              <strong>Artengus</strong> streams instantly via <strong>1Embed</strong> across EXPO, MOB 4K, NEON, AZURE 4K, MUXE, and SPIDER with zero popups and automatic failover.
+              <strong>Artengus</strong> uses <strong>1Embed</strong> for playback. If a stream won’t play, try another server using the player controls.
             </p>
           </div>
         </div>

@@ -114,7 +114,7 @@ export default function MediaCard({
       )}
 
       {/* Slide-Up Hover Overlay */}
-      <div className="card-hover-overlay" onClick={(e) => e.stopPropagation()}>
+      <div className="card-hover-overlay">
         <p className="card-hover-title">{title}</p>
 
         <div className="card-hover-meta">
@@ -141,7 +141,7 @@ export default function MediaCard({
 
           <button
             type="button"
-            onClick={() => onClick(media)}
+            onClick={(event) => { event.stopPropagation(); onClick(media); }}
             className="btn-card-circle"
             title="More Info"
             aria-label="More Info"
@@ -153,3 +153,4 @@ export default function MediaCard({
     </div>
   );
 }
+

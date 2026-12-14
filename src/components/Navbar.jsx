@@ -37,7 +37,6 @@ export default function Navbar({
 
   const handleNavClick = (tab) => {
     setCurrentTab(tab);
-    setSearchQuery('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

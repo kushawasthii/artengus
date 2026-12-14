@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Play,
   Info,
@@ -11,9 +11,12 @@ import {
   Clapperboard,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { PLAYER_SANDBOX } from '../services/embed';
 import { getMediaType, isSameMedia } from '../services/storage';
 
 export default function ClipsView({
+  clip,
+  update,
   items = [],
   apiKey,
   onPlayMedia,
@@ -23,7 +26,8 @@ export default function ClipsView({
 }) {
   const [clips, setClips] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeIdx, setActiveIdx] = useState(0);
+  const activeIdx = Math.max(0, clips.findIndex(entry => entry.video.key === clip));
+  const setActiveIdx = useCallback(idx => update({ clip: clips[idx].video.key }, true), [clips, update]);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +42,6 @@ export default function ClipsView({
         const feed = await api.getClipsFeed(items, apiKey);
         if (active) {
           setClips(feed);
-          setActiveIdx(0);
         }
       } catch (err) {
         console.error('Error loading clips feed:', err);
@@ -59,15 +62,15 @@ export default function ClipsView({
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIdx((i) => Math.min(clips.length - 1, i + 1));
+        setActiveIdx(Math.min(clips.length - 1, activeIdx + 1));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIdx((i) => Math.max(0, i - 1));
+        setActiveIdx(Math.max(0, activeIdx - 1));
       }
     };
     window.addEventListener('keydown', handleKeys);
     return () => window.removeEventListener('keydown', handleKeys);
-  }, [clips.length]);
+  }, [clips, activeIdx, setActiveIdx]);
 
   const current = clips[activeIdx];
 
@@ -137,6 +140,7 @@ export default function ClipsView({
           <div className="clips-player-card">
             <div className="clips-video-wrap">
               <iframe
+                sandbox={PLAYER_SANDBOX}
                 key={video.key}
                 src={`https://www.youtube.com/embed/${video.key}?autoplay=1&rel=0&modestbranding=1`}
                 title={`${title} — ${video.name}`}
@@ -202,7 +206,7 @@ export default function ClipsView({
             <button
               type="button"
               disabled={activeIdx === 0}
-              onClick={() => setActiveIdx((i) => Math.max(0, i - 1))}
+              onClick={() => setActiveIdx(Math.max(0, activeIdx - 1))}
               className="clips-rail-btn"
               title="Previous Clip (↑)"
               aria-label="Previous Clip"
@@ -212,7 +216,7 @@ export default function ClipsView({
             <button
               type="button"
               disabled={activeIdx >= clips.length - 1}
-              onClick={() => setActiveIdx((i) => Math.min(clips.length - 1, i + 1))}
+              onClick={() => setActiveIdx(Math.min(clips.length - 1, activeIdx + 1))}
               className="clips-rail-btn"
               title="Next Clip (↓)"
               aria-label="Next Clip"

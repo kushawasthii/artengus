@@ -3176,3 +3176,49 @@ a:focus-visible {
 .animate-scale-in {
   animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.list-controls select {
+  width: auto;
+  padding: 8px 12px;
+  font-size: .82rem;
+}
+
+.title-page {
+  background: #08080c;
+  padding: 0;
+}
+
+.title-page .modal-content {
+  max-width: 1100px;
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.title-page .modal-scroll-area { max-height: none; }
+.title-page .modal-banner {
+  height: auto;
+  min-height: clamp(320px, 48vw, 530px);
+  padding-top: 56px;
+}
+
+.copy-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 560px) {
+  .title-page .modal-banner-content, .title-page .modal-body { padding: 18px; }
+  .title-page .hero-button-row { gap: 8px; }
+}

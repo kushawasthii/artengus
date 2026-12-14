@@ -1,5 +1,9 @@
 export const EMBED_BASE_URL = 'https://1embed.lol';
 
+// Cross-origin players need scripts and their own origin for media playback.
+// Leave popups, parent navigation and external app protocols disabled.
+export const PLAYER_SANDBOX = 'allow-scripts allow-same-origin';
+
 export const EMBED_SERVERS = [
   { id: 's6', name: 'EXPO', badge: 'Default', note: 'Auto-failover primary' },
   { id: 's5', name: 'MOB', badge: '4K', note: 'High-bitrate 4K' },
@@ -156,5 +160,5 @@ export function buildEmbedUrl({
 }
 
 export function buildIframeSnippet(embedUrl) {
-  return `<iframe src="${embedUrl}" width="100%" height="100%" frameborder="0" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
+  return `<iframe sandbox="${PLAYER_SANDBOX}" src="${embedUrl}" width="100%" height="100%" frameborder="0" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
 }

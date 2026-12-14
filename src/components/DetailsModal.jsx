@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { X, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
+import { X, Link2, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
 import { api } from '../services/api';
-import { EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode } from '../services/embed';
+import { EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
 
 export default function DetailsModal({
   media,
+  selectedSeason,
+  setSelectedSeason,
   onClose,
   onPlay,
   inWatchlist,
@@ -14,7 +16,23 @@ export default function DetailsModal({
 }) {
   const [cast, setCast] = useState([]);
   const [seasons, setSeasons] = useState([]);
-  const [selectedSeason, setSelectedSeason] = useState(1);
+  const [copyStatus, setCopyStatus] = useState('Copy link');
+  useEffect(() => {
+    if (copyStatus === 'Copy link') return;
+    const timer = setTimeout(() => setCopyStatus('Copy link'), 2000);
+    return () => clearTimeout(timer);
+  }, [copyStatus]);
+  const copyLink = async () => {
+    const url = new URL(location.href);
+    const season = selectedSeason > 1 ? '?season=' + selectedSeason : '';
+    url.hash = '/title/' + getMediaType(media) + '/' + media.id + season;
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setCopyStatus('Copied!');
+    } catch {
+      window.prompt('Copy this title link', url.href);
+    }
+  };
   const [episodes, setEpisodes] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [details, setDetails] = useState(null);
@@ -31,18 +49,6 @@ export default function DetailsModal({
   const title = media.title || media.name || 'Untitled';
   const mediaType = getMediaType(media);
   const isTv = mediaType === 'tv';
-
-  // Reset modal state when media changes
-  useEffect(() => {
-    setSelectedSeason(1);
-    setDetails(null);
-    setCast([]);
-    setEpisodes([]);
-    setTrailer(null);
-    setShowTrailer(false);
-    setBackdropError(false);
-    setEpThumbErrors({});
-  }, [media.id]);
 
   // Fetch full details, cast, and trailer on load
   useEffect(() => {
@@ -70,9 +76,7 @@ export default function DetailsModal({
                 ? regularSeasons
                 : fullDetails.seasons || [{ season_number: 1, name: 'Season 1' }];
             setSeasons(finalSeasons);
-            if (finalSeasons.length > 0) {
-              setSelectedSeason(finalSeasons[0].season_number);
-            }
+
           }
         }
       } catch (err) {
@@ -144,22 +148,19 @@ export default function DetailsModal({
       ? `https://image.tmdb.org/t/p/original${backdropPath}`
       : null;
 
-  const genres = details?.genres
-    ? Array.isArray(details.genres)
-      ? details.genres.map((g) => (typeof g === 'object' ? g.name : g))
-      : []
-    : media.genres || [];
+  const genres = (details?.genres || media.genres || [])
+    .map(g => typeof g === 'object' ? g.name : g);
 
   const typeLabel = isTv ? 'TV Series' : 'Movie';
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay title-page">
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           onClick={onClose}
           className="btn-main-circle modal-close-btn"
-          aria-label="Close modal"
+          aria-label="Back to browsing"
         >
           <X size={18} />
         </button>
@@ -169,6 +170,7 @@ export default function DetailsModal({
           <div className="modal-banner animate-fade-in">
             {showTrailer && trailer ? (
               <iframe
+                sandbox={PLAYER_SANDBOX}
                 src={`https://www.youtube.com/embed/${trailer.key}?autoplay=1&rel=0&modestbranding=1`}
                 title={`${title} Trailer`}
                 className="modal-banner-img"
@@ -273,6 +275,9 @@ export default function DetailsModal({
 
           {/* Details Content */}
           <div className="modal-body">
+            <button className="filter-pill copy-title" type="button" onClick={copyLink} aria-live="polite">
+              <Link2 size={15} /> {copyStatus}
+            </button>
             <div className="modal-grid">
               <div className="modal-left-col">
                 <div className="hero-meta-row" style={{ fontSize: '0.82rem' }}>
@@ -350,6 +355,7 @@ export default function DetailsModal({
 
                   {seasons.length > 1 && (
                     <select
+                      aria-label="Select season"
                       value={selectedSeason}
                       onChange={(e) => setSelectedSeason(parseInt(e.target.value, 10))}
                       className="netflix-input"

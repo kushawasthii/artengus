@@ -1,3 +1,4 @@
+import { useNavigation } from './services/navigation';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -43,29 +44,19 @@ const SEARCH_FILTERS = [
 ];
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState('home');
-
-  // Movies & TV Directory Filters
-  const [movieGenre, setMovieGenre] = useState('all');
-  const [movieSort, setMovieSort] = useState('popularity.desc');
+  // Movies & TV catalogs
   const [movieCatalog, setMovieCatalog] = useState([]);
   const [movieCatalogLoading, setMovieCatalogLoading] = useState(false);
 
-  const [tvGenre, setTvGenre] = useState('all');
-  const [tvSort, setTvSort] = useState('popularity.desc');
   const [tvCatalog, setTvCatalog] = useState([]);
   const [tvCatalogLoading, setTvCatalogLoading] = useState(false);
 
-  const [animeFilter, setAnimeFilter] = useState('all');
 
   // Provider Hub State
-  const [selectedProvider, setSelectedProvider] = useState(null);
   const [providerItems, setProviderItems] = useState([]);
   const [providerLoading, setProviderLoading] = useState(false);
 
   // Search State
-  const [searchFilter, setSearchFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -81,10 +72,22 @@ export default function App() {
     () => readStorage('artengus_watch_history', null) ?? readStorage('vk_watch_history', [])
   );
 
-  // Modal & Player State
-  const [selectedMedia, setSelectedMedia] = useState(null);
-  const [activePlayer, setActivePlayer] = useState(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const {
+    currentTab, setCurrentTab, movieGenre, movieSort, tvGenre, tvSort, animeFilter,
+    selectedProvider, setSelectedProvider, searchFilter, searchQuery, setSearchQuery,
+    settingsOpen, openSettings, selectedMedia, setSelectedMedia, activePlayer,
+    handlePlayMedia, close, update, pending, season, syncEpisode, listType, listSort, clip,
+  } = useNavigation(apiKey);
+
+  const savedItems = useMemo(() => {
+    const items = watchlist.filter(item => listType === 'all' || getMediaType(item) === listType);
+    if (listSort === 'name') {
+      const name = item => item.title || item.name || '';
+      items.sort((a, b) => name(a).localeCompare(name(b)));
+    }
+    if (listSort === 'rating') items.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+    return items;
+  }, [watchlist, listType, listSort]);
 
   // Home Catalog Rows
   const [trending, setTrending] = useState([]);
@@ -264,31 +267,29 @@ export default function App() {
     }
 
     setSearchLoading(true);
+    let active = true;
     const delayDebounce = setTimeout(async () => {
       try {
         const results = await api.searchMedia(trimmed, apiKey);
-        setSearchResults(results || []);
+        if (active) setSearchResults(results || []);
       } catch (err) {
+        if (!active) return;
         console.error('Search error:', err);
         setSearchResults([]);
       } finally {
-        setSearchLoading(false);
+        if (active) setSearchLoading(false);
       }
     }, 300);
 
-    return () => clearTimeout(delayDebounce);
+    return () => { active = false; clearTimeout(delayDebounce); };
   }, [searchQuery, apiKey]);
 
   // Global keyboard shortcuts (Esc to close overlay, '/' to focus search)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (activePlayer) {
-          setActivePlayer(null);
-        } else if (selectedMedia) {
-          setSelectedMedia(null);
-        } else if (settingsOpen) {
-          setSettingsOpen(false);
+        if (activePlayer || selectedMedia || settingsOpen || pending) {
+          close();
         } else if (searchQuery) {
           setSearchQuery('');
         }
@@ -309,16 +310,15 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePlayer, selectedMedia, settingsOpen, searchQuery]);
+  }, [activePlayer, selectedMedia, settingsOpen, searchQuery, pending, close, setSearchQuery]);
 
-  // Lock background page scroll while overlay is open
+  const hasOverlay = Boolean(activePlayer || selectedMedia || settingsOpen || pending);
   useEffect(() => {
-    const hasOverlay = Boolean(activePlayer || selectedMedia || settingsOpen);
     document.body.style.overflow = hasOverlay ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
-  }, [activePlayer, selectedMedia, settingsOpen]);
+  }, [hasOverlay]);
 
   const handleToggleWatchlist = useCallback((media) => {
     setWatchlist((prev) => {
@@ -355,15 +355,6 @@ export default function App() {
     setHistory((prev) => prev.filter((item) => !isSameMedia(item, media)));
   }, []);
 
-  const handlePlayMedia = useCallback((media, season = 1, episode = 1) => {
-    setSelectedMedia(null);
-    setActivePlayer({
-      media,
-      season,
-      episode,
-    });
-  }, []);
-
   const handleImportSync = useCallback((data) => {
     if (Array.isArray(data?.watchlist)) {
       setWatchlist(data.watchlist);
@@ -397,13 +388,14 @@ export default function App() {
 
   return (
     <div className="app-container">
+      <div inert={hasOverlay} style={{ display: 'contents' }}>
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         apiKey={apiKey}
-        onSettingsClick={() => setSettingsOpen(true)}
+        onSettingsClick={openSettings}
         watchlistCount={watchlist.length}
         searchInputRef={searchInputRef}
       />
@@ -429,7 +421,7 @@ export default function App() {
                   <button
                     type="button"
                     key={f.id}
-                    onClick={() => setSearchFilter(f.id)}
+                    onClick={() => update({ type: f.id })}
                     className={`filter-pill ${searchFilter === f.id ? 'active' : ''}`}
                   >
                     {f.label}
@@ -504,7 +496,7 @@ export default function App() {
                   <MediaCard
                     key={`${getMediaType(item)}-${item.id}`}
                     media={item}
-                    onClick={(media) => setSelectedMedia(media)}
+                    onClick={setSelectedMedia}
                     onPlayClick={(media) => handlePlayMedia(media)}
                     inWatchlist={watchlist.some((w) => isSameMedia(w, item))}
                     onToggleWatchlist={handleToggleWatchlist}
@@ -547,7 +539,7 @@ export default function App() {
                       <HeroBanner
                         items={spotlightItems}
                         onPlay={(media) => handlePlayMedia(media)}
-                        onInfoClick={(media) => setSelectedMedia(media)}
+                        onInfoClick={setSelectedMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
                       />
@@ -608,7 +600,7 @@ export default function App() {
                             <MediaRow
                               title={`Popular on ${selectedProvider.name}`}
                               items={providerItems}
-                              onMediaClick={(media) => setSelectedMedia(media)}
+                              onMediaClick={setSelectedMedia}
                               onPlayClick={handlePlayMedia}
                               watchlist={watchlist}
                               onToggleWatchlist={handleToggleWatchlist}
@@ -621,7 +613,7 @@ export default function App() {
                         <MediaRow
                           title="Continue Watching"
                           items={history}
-                          onMediaClick={(media) => setSelectedMedia(media)}
+                          onMediaClick={setSelectedMedia}
                           onPlayClick={handlePlayMedia}
                           watchlist={watchlist}
                           onToggleWatchlist={handleToggleWatchlist}
@@ -633,7 +625,7 @@ export default function App() {
                       <TopTenRow
                         title="Top 10 Movies Today"
                         items={trendingMovies}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -642,7 +634,7 @@ export default function App() {
                       <MediaRow
                         title="Trending Now"
                         items={trending}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -651,7 +643,7 @@ export default function App() {
                       <TopTenRow
                         title="Top 10 Series Today"
                         items={trendingTv}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -661,7 +653,7 @@ export default function App() {
                         <MediaRow
                           title="Popular Anime"
                           items={animeSeries}
-                          onMediaClick={(media) => setSelectedMedia(media)}
+                          onMediaClick={setSelectedMedia}
                           onPlayClick={handlePlayMedia}
                           watchlist={watchlist}
                           onToggleWatchlist={handleToggleWatchlist}
@@ -671,7 +663,7 @@ export default function App() {
                       <MediaRow
                         title="Action & Adventure Thrillers"
                         items={actionMovies}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -679,7 +671,7 @@ export default function App() {
                       <MediaRow
                         title="Comedy Hits"
                         items={comedyMovies}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -687,7 +679,7 @@ export default function App() {
                       <MediaRow
                         title="Popular TV Shows"
                         items={popularTv}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -695,7 +687,7 @@ export default function App() {
                       <MediaRow
                         title="Award-Winning Dramas"
                         items={dramaMovies}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -703,7 +695,7 @@ export default function App() {
                       <MediaRow
                         title="Sci-Fi & Fantasy Blockbusters"
                         items={sciFiMovies}
-                        onMediaClick={(media) => setSelectedMedia(media)}
+                        onMediaClick={setSelectedMedia}
                         onPlayClick={handlePlayMedia}
                         watchlist={watchlist}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -731,7 +723,7 @@ export default function App() {
                   <div className="browse-sort-group">
                     <select
                       value={movieSort}
-                      onChange={(e) => setMovieSort(e.target.value)}
+                      onChange={(e) => update({ sort: e.target.value })}
                       className="netflix-input"
                       style={{ width: 'auto', padding: '7px 12px', fontSize: '0.78rem' }}
                       aria-label="Sort movies"
@@ -748,7 +740,7 @@ export default function App() {
                     <button
                       type="button"
                       key={g.id}
-                      onClick={() => setMovieGenre(g.id)}
+                      onClick={() => update({ genre: g.id })}
                       className={`filter-pill ${movieGenre === g.id ? 'active' : ''}`}
                     >
                       {g.name}
@@ -761,7 +753,7 @@ export default function App() {
                     <TopTenRow
                       title="Top 10 Movies Today"
                       items={trendingMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -769,7 +761,7 @@ export default function App() {
                     <MediaRow
                       title="Action & Adventure"
                       items={actionMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -777,7 +769,7 @@ export default function App() {
                     <MediaRow
                       title="Comedies"
                       items={comedyMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -785,7 +777,7 @@ export default function App() {
                     <MediaRow
                       title="Award-Winning Dramas"
                       items={dramaMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -793,7 +785,7 @@ export default function App() {
                     <MediaRow
                       title="Sci-Fi Blockbusters"
                       items={sciFiMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -812,7 +804,7 @@ export default function App() {
                       <MediaCard
                         key={`movie-${item.id}`}
                         media={item}
-                        onClick={(media) => setSelectedMedia(media)}
+                        onClick={setSelectedMedia}
                         onPlayClick={(media) => handlePlayMedia(media)}
                         inWatchlist={watchlist.some((w) => isSameMedia(w, item))}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -840,7 +832,7 @@ export default function App() {
                   <div className="browse-sort-group">
                     <select
                       value={tvSort}
-                      onChange={(e) => setTvSort(e.target.value)}
+                      onChange={(e) => update({ sort: e.target.value })}
                       className="netflix-input"
                       style={{ width: 'auto', padding: '7px 12px', fontSize: '0.78rem' }}
                       aria-label="Sort TV shows"
@@ -857,7 +849,7 @@ export default function App() {
                     <button
                       type="button"
                       key={g.id}
-                      onClick={() => setTvGenre(g.id)}
+                      onClick={() => update({ genre: g.id })}
                       className={`filter-pill ${tvGenre === g.id ? 'active' : ''}`}
                     >
                       {g.name}
@@ -870,7 +862,7 @@ export default function App() {
                     <TopTenRow
                       title="Top 10 Series Today"
                       items={trendingTv}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -878,7 +870,7 @@ export default function App() {
                     <MediaRow
                       title="Popular TV Shows"
                       items={popularTv}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -886,7 +878,7 @@ export default function App() {
                     <MediaRow
                       title="Top Rated TV Shows"
                       items={topRatedTv}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -905,7 +897,7 @@ export default function App() {
                       <MediaCard
                         key={`tv-${item.id}`}
                         media={item}
-                        onClick={(media) => setSelectedMedia(media)}
+                        onClick={setSelectedMedia}
                         onPlayClick={(media) => handlePlayMedia(media)}
                         inWatchlist={watchlist.some((w) => isSameMedia(w, item))}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -934,7 +926,7 @@ export default function App() {
                       <button
                         type="button"
                         key={f.id}
-                        onClick={() => setAnimeFilter(f.id)}
+                        onClick={() => update({ anime: f.id })}
                         className={`filter-pill ${animeFilter === f.id ? 'active' : ''}`}
                       >
                         {f.label}
@@ -948,7 +940,7 @@ export default function App() {
                     <TopTenRow
                       title="Top 10 Anime Today"
                       items={animeSeries}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -956,7 +948,7 @@ export default function App() {
                     <MediaRow
                       title="Highest Rated Anime"
                       items={topAnimeSeries}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -964,7 +956,7 @@ export default function App() {
                     <MediaRow
                       title="Anime Feature Films"
                       items={animeMovies}
-                      onMediaClick={(media) => setSelectedMedia(media)}
+                      onMediaClick={setSelectedMedia}
                       onPlayClick={handlePlayMedia}
                       watchlist={watchlist}
                       onToggleWatchlist={handleToggleWatchlist}
@@ -981,7 +973,7 @@ export default function App() {
                       <MediaCard
                         key={`anime-${getMediaType(item)}-${item.id}`}
                         media={item}
-                        onClick={(media) => setSelectedMedia(media)}
+                        onClick={setSelectedMedia}
                         onPlayClick={(media) => handlePlayMedia(media)}
                         inWatchlist={watchlist.some((w) => isSameMedia(w, item))}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -993,12 +985,14 @@ export default function App() {
             )}
 
             {/* CLIPS & TRAILERS TAB */}
-            {currentTab === 'clips' && (
+            {currentTab === 'clips' && !selectedMedia && !activePlayer && !settingsOpen && (
               <ClipsView
+                clip={clip}
+                update={update}
                 items={trending}
                 apiKey={apiKey}
                 onPlayMedia={handlePlayMedia}
-                onInfoClick={(media) => setSelectedMedia(media)}
+                onInfoClick={setSelectedMedia}
                 watchlist={watchlist}
                 onToggleWatchlist={handleToggleWatchlist}
               />
@@ -1018,7 +1012,7 @@ export default function App() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setSettingsOpen(true)}
+                      onClick={openSettings}
                       className="filter-pill"
                     >
                       Sync / Backup
@@ -1026,13 +1020,37 @@ export default function App() {
                   </div>
                 </div>
 
-                {watchlist.length > 0 ? (
+                {watchlist.length > 0 && (
+                  <div className="list-controls">
+                    <div className="filter-pills">
+                      {SEARCH_FILTERS.map(({ id, label }) => (
+                        <button type="button" key={id} aria-pressed={listType === id}
+                          className={listType === id ? 'filter-pill active' : 'filter-pill'}
+                          onClick={() => update({ list: id })}>
+                          {id === 'all' ? 'All titles' : label}
+                        </button>
+                      ))}
+                    </div>
+                    <select className="netflix-input" aria-label="Sort My List" value={listSort}
+                      onChange={e => update({ order: e.target.value })}>
+                      <option value="recent">Recently added</option>
+                      <option value="name">Title A–Z</option>
+                      <option value="rating">Highest rated</option>
+                    </select>
+                  </div>
+                )}
+                {watchlist.length > 0 && !savedItems.length ? (
+                  <div className="empty-state-card">
+                    <p>No saved titles match this filter.</p>
+                    <button className="filter-pill" onClick={() => update({ list: null })}>Show all titles</button>
+                  </div>
+                ) : watchlist.length > 0 ? (
                   <div className="movie-grid">
-                    {watchlist.map((item) => (
+                    {savedItems.map((item) => (
                       <MediaCard
                         key={`${getMediaType(item)}-${item.id}`}
                         media={item}
-                        onClick={(media) => setSelectedMedia(media)}
+                        onClick={setSelectedMedia}
                         onPlayClick={(media) => handlePlayMedia(media)}
                         inWatchlist={true}
                         onToggleWatchlist={handleToggleWatchlist}
@@ -1065,7 +1083,7 @@ export default function App() {
               ARTEN<span>G</span>US
             </span>
             <p className="cinema-footer-desc">
-              Instant 1Embed streaming with zero popups, automatic failover, multi-audio dubs, and subtitles.
+              1Embed streaming with multiple servers, audio tracks and subtitles.
             </p>
           </div>
           <div className="cinema-footer-servers">
@@ -1083,6 +1101,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </div>
 
       {/* SETTINGS MODAL */}
       {settingsOpen && (
@@ -1093,15 +1112,20 @@ export default function App() {
           watchlist={watchlist}
           history={history}
           onImportSync={handleImportSync}
-          onClose={() => setSettingsOpen(false)}
+          onClose={close}
         />
       )}
 
-      {/* MEDIA DETAILS MODAL */}
+      {pending && <div className="modal-overlay" role="status">
+        <button className="filter-pill" onClick={close}>Loading title… Cancel</button>
+      </div>}
       {selectedMedia && (
         <DetailsModal
+          key={getMediaType(selectedMedia) + selectedMedia.id}
+          selectedSeason={season}
+          setSelectedSeason={value => update({ season: value }, true)}
           media={selectedMedia}
-          onClose={() => setSelectedMedia(null)}
+          onClose={close}
           onPlay={handlePlayMedia}
           inWatchlist={watchlist.some((w) => isSameMedia(w, selectedMedia))}
           onToggleWatchlist={handleToggleWatchlist}
@@ -1112,10 +1136,12 @@ export default function App() {
       {/* FULL SCREEN 1EMBED CINEMA PLAYER */}
       {activePlayer && (
         <CinemaPlayer
+          key={getMediaType(activePlayer.media) + activePlayer.media.id}
+          syncEpisode={syncEpisode}
           media={activePlayer.media}
           initialSeason={activePlayer.season}
           initialEpisode={activePlayer.episode}
-          onClose={() => setActivePlayer(null)}
+          onClose={close}
           onProgressUpdate={handleProgressUpdate}
           apiKey={apiKey}
         />
