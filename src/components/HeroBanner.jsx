@@ -75,7 +75,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
       <div key={`panel-${media.id}`} className="hero-content-panel">
         <div className="hero-eyebrow">
           <Sparkles size={12} />
-          <span>Spotlight Feature • 1Embed Multi-Server</span>
+          <span>Spotlight Feature</span>
         </div>
 
         {/* Meta Ratings Row */}

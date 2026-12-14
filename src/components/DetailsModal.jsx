@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Link2, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
 import { api } from '../services/api';
-import { EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
+import { PLAYERS, preferredPlayer, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
 
 export default function DetailsModal({
@@ -40,11 +40,9 @@ export default function DetailsModal({
   const [showTrailer, setShowTrailer] = useState(false);
   const [backdropError, setBackdropError] = useState(false);
   const [epThumbErrors, setEpThumbErrors] = useState({});
-  const [preferredAudio, setPreferredAudio] = useState(() => {
-    const stored =
-      readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {});
-    return normalizeAudioCode(stored.audio, 'en');
-  });
+  const [prefs, setPrefs] = useState(() =>
+    readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {}));
+  const provider = preferredPlayer(prefs);
 
   const title = media.title || media.name || 'Untitled';
   const mediaType = getMediaType(media);
@@ -116,11 +114,10 @@ export default function DetailsModal({
     };
   }, [selectedSeason, media.id, isTv, apiKey]);
 
-  const handleAudioChange = (code) => {
-    setPreferredAudio(code);
-    const existing =
-      readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {});
-    writeStorage('artengus_player_prefs', { ...existing, audio: code });
+  const changePrefs = (changes) => {
+    const next = { ...prefs, provider: provider.id, ...changes };
+    setPrefs(next);
+    writeStorage('artengus_player_prefs', next);
   };
 
   const rawVote = details?.vote_average ?? media.vote_average ?? 8.5;
@@ -232,11 +229,11 @@ export default function DetailsModal({
                   </button>
 
                   {/* Pre-Playback Multi-Dub Audio Selector */}
-                  <div className="modal-audio-pill" title="Preferred Audio / Dub">
+                  {provider.id === '1embed' && <div className="modal-audio-pill" title="Preferred Audio / Dub">
                     <Languages size={13} />
                     <select
-                      value={preferredAudio}
-                      onChange={(e) => handleAudioChange(e.target.value)}
+                      value={normalizeAudioCode(prefs.audio)}
+                      onChange={(e) => changePrefs({ audio: e.target.value })}
                       aria-label="Select audio dub before playing"
                     >
                       {AUDIO_LANGUAGES.map((lang) => (
@@ -245,7 +242,7 @@ export default function DetailsModal({
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </div>}
                 </div>
               </div>
             )}
@@ -331,14 +328,14 @@ export default function DetailsModal({
                 <div className="modal-meta-block">
                   <span className="label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                     <Server size={12} style={{ color: 'var(--accent-red)' }} />
-                    1Embed Failover Servers
+                    Preferred player
                   </span>
-                  <div className="modal-server-badges">
-                    {EMBED_SERVERS.map((srv) => (
-                      <span key={srv.id} className="modal-server-badge">
-                        {srv.name}
-                        <small>{srv.badge}</small>
-                      </span>
+                  <div className="source-switch" role="group" aria-label="Preferred player">
+                    {PLAYERS.map(player => (
+                      <button type="button" key={player.id} aria-pressed={player.id === provider.id}
+                        onClick={() => changePrefs({ provider: player.id })}>
+                        {player.name}
+                      </button>
                     ))}
                   </div>
                 </div>

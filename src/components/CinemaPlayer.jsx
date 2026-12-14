@@ -14,12 +14,16 @@ import {
   X,
   Palette,
   ArrowRightLeft,
+  ExternalLink,
   Copy,
   Check,
 } from 'lucide-react';
 import { api } from '../services/api';
 import {
   EMBED_SERVERS,
+  PLAYERS,
+  preferredPlayer,
+  vidLinkUrl,
   DEFAULT_SERVER,
   AUDIO_LANGUAGES,
   PLAYER_COLORS,
@@ -57,6 +61,7 @@ export default function CinemaPlayer({
     return {
       ...DEFAULT_PREFS,
       ...stored,
+      provider: preferredPlayer(stored).id,
       server: normalizeServerId(stored.server, DEFAULT_PREFS.server),
       audio: normalizeAudioCode(stored.audio, DEFAULT_PREFS.audio),
       color: sanitizeHexColor(stored.color, DEFAULT_PREFS.color),
@@ -73,6 +78,9 @@ export default function CinemaPlayer({
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
   const [iframeLoading, setIframeLoading] = useState(true);
+  const [externalActive, setExternalActive] = useState(false);
+  const [idCopied, setIdCopied] = useState(false);
+  const externalDialog = useRef(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showColorMenu, setShowColorMenu] = useState(false);
@@ -198,10 +206,12 @@ export default function CinemaPlayer({
     activeEpisodeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [isTv, sidebarOpen, episodesLoading, currentEpisode, currentSeason]);
 
-  // Construct 1Embed URL
+  const provider = preferredPlayer(prefs);
+  const isOneEmbed = provider.id === '1embed';
   const embedUrl = useMemo(
     () =>
       buildEmbedUrl({
+        provider: prefs.provider,
         mediaType,
         tmdbId: media.id,
         season: currentSeason,
@@ -221,7 +231,13 @@ export default function CinemaPlayer({
   }, [embedUrl, reloadNonce]);
 
   const updatePref = (key, value) => {
+    setExternalActive(false);
     setPrefs((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const openExternal = () => {
+    externalDialog.current.close();
+    setExternalActive(true);
   };
 
   const currentSeasonIndex = seasons.findIndex((s) => s.season_number === currentSeason);
@@ -304,13 +320,25 @@ export default function CinemaPlayer({
               <span className="player-live-dot" />
               {isTv
                 ? `S${currentSeason} • E${currentEpisode}${activeEpisodeObj?.name ? ` — ${activeEpisodeObj.name}` : ''}`
-                : `${activeServer.name} ${activeServer.badge} • 1Embed`}
+                : isOneEmbed ? `${activeServer.name} • 1Embed` : provider.name}
             </p>
           </div>
         </div>
 
-        {/* 1Embed Stream Controls */}
         <div className="player-header-right">
+          <div className="source-switch" role="group" aria-label="Playback provider">
+            {PLAYERS.map(player => (
+              <button key={player.id} type="button" aria-pressed={player.id === prefs.provider}
+                onClick={() => updatePref('provider', player.id)}>
+                {player.name}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn-player-icon"
+            onClick={() => { setIdCopied(false); externalDialog.current.showModal(); }}>
+            <ExternalLink size={14} /> External links
+          </button>
+          {isOneEmbed && <>
           {/* Server Selector + Quick Failover Cycle */}
           <div className="player-server-group">
             <div className="player-control-pill" title="Preferred Streaming Server (Auto-failover enabled)">
@@ -495,12 +523,13 @@ export default function CinemaPlayer({
             )}
           </div>
 
+          </>}
           {/* Copy Embed Snippet */}
           <button
             type="button"
             onClick={handleCopyEmbed}
             className={`btn-player-icon ${copiedEmbed ? 'active' : ''}`}
-            title={copiedEmbed ? 'Copied iframe embed!' : 'Copy 1Embed <iframe> code'}
+            title={copiedEmbed ? 'Copied iframe embed!' : 'Copy player embed code'}
             aria-label="Copy iframe embed code"
           >
             {copiedEmbed ? <Check size={14} /> : <Copy size={14} />}
@@ -509,7 +538,7 @@ export default function CinemaPlayer({
           {/* Reload Stream */}
           <button
             type="button"
-            onClick={() => setReloadNonce((n) => n + 1)}
+            onClick={() => { setExternalActive(false); setReloadNonce((n) => n + 1); }}
             className="btn-player-icon"
             title="Reload Stream"
             aria-label="Reload Stream"
@@ -532,18 +561,47 @@ export default function CinemaPlayer({
         </div>
       </header>
 
+      <dialog className="external-players" ref={externalDialog} aria-labelledby="external-heading">
+        <button className="btn-player-icon" type="button" aria-label="Close external links"
+          onClick={() => externalDialog.current.close()}><X size={18} /></button>
+        <h2 id="external-heading">External players</h2>
+        <p>{title}{isTv && ` · S${currentSeason} E${currentEpisode}`}</p>
+        <p>Each link opens a new tab and stops this player. External sites can show ads or redirect you outside Artengus.</p>
+        <a href={vidLinkUrl({ mediaType, tmdbId: media.id, season: currentSeason, episode: currentEpisode })}
+          target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+          Open on VidLink <ExternalLink size={16} />
+        </a>
+        <p>For VidSrc, copy the TMDB ID, then paste it into the {isTv ? 'TV Show' : 'Movie'} field on its player page.</p>
+        <button type="button" className="btn-player-icon" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(String(media.id));
+            setIdCopied(true);
+          } catch { window.prompt('Copy TMDB ID', String(media.id)); }
+        }}><Copy size={14} /> {idCopied ? 'Copied' : 'Copy ID'} · {media.id}</button>
+        <a href="https://vidsrc.sh/#tester" target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+          Open VidSrc player page <ExternalLink size={16} />
+        </a>
+      </dialog>
+
       {/* Main Body (Iframe + Sidebar) */}
       <div className="player-body">
         <div className="player-iframe-container">
+          {externalActive ? (
+            <div className="player-return">
+              <button type="button" className="btn-main-play" onClick={() => setExternalActive(false)}>
+                <Play size={16} /> Play here with {provider.name}
+              </button>
+            </div>
+          ) : <>
           {iframeLoading && (
             <div className="player-loading-backdrop">
               <div className="spinner" style={{ borderTopColor: accentColor }} />
               <div className="player-loading-meta">
                 <span className="player-loading-badge" style={{ borderColor: accentColor }}>
-                  {activeServer.name} • {activeServer.badge}
+                  {provider.name}
                 </span>
                 <p className="player-loading-text">
-                  Connecting to {activeServer.note.toLowerCase()}...
+                  {isOneEmbed ? `Connecting to ${activeServer.name}…` : 'Connecting…'}
                 </p>
               </div>
             </div>
@@ -564,6 +622,7 @@ export default function CinemaPlayer({
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             onLoad={() => setIframeLoading(false)}
           />
+          </>}
 
           {/* Quick TV navigation controls below player */}
           {isTv && (

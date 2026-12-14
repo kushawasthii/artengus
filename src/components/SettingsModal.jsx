@@ -12,8 +12,19 @@ import {
   Upload,
 } from 'lucide-react';
 import { DEFAULT_TMDB_API_KEY } from '../services/api';
-import { EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, normalizeServerId } from '../services/embed';
+import { PLAYERS, preferredPlayer, EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, normalizeServerId } from '../services/embed';
 import { readStorage, writeStorage } from '../services/storage';
+
+function playerPreferences(stored) {
+  return {
+    provider: preferredPlayer(stored).id,
+    server: normalizeServerId(stored.server),
+    audio: normalizeAudioCode(stored.audio),
+    autoplay: stored.autoplay ?? true,
+    autonext: stored.autonext ?? true,
+    color: stored.color || '991b1b',
+  };
+}
 
 export default function SettingsModal({
   currentKey,
@@ -39,13 +50,7 @@ export default function SettingsModal({
   const [playerPrefs, setPlayerPrefs] = useState(() => {
     const stored =
       readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {});
-    return {
-      server: normalizeServerId(stored.server),
-      audio: normalizeAudioCode(stored.audio, 'en'),
-      autoplay: stored.autoplay ?? true,
-      autonext: stored.autonext ?? true,
-      color: stored.color || '991b1b',
-    };
+    return playerPreferences(stored);
   });
 
   const handlePrefChange = (key, value) => {
@@ -100,6 +105,9 @@ export default function SettingsModal({
       const decoded = decodeURIComponent(escape(atob(syncInput.trim())));
       const parsed = JSON.parse(decoded);
       onImportSync(parsed);
+      if (parsed?.prefs && typeof parsed.prefs === 'object') {
+        setPlayerPrefs(playerPreferences(parsed.prefs));
+      }
       setSyncInput('');
       setSyncStatus('Watchlist & history synced!');
     } catch {
@@ -137,7 +145,7 @@ export default function SettingsModal({
               Artengus Settings &amp; Sync
             </h2>
             <p style={{ fontSize: '0.72rem', color: '#88889a' }}>
-              Powered by 1Embed multi-server streaming &amp; live TMDB
+              Playback, catalog and backup preferences
             </p>
           </div>
         </div>
@@ -148,13 +156,19 @@ export default function SettingsModal({
           <div>
             <p style={{ fontWeight: '700', color: '#fff', fontSize: '0.8rem' }}>How it works</p>
             <p style={{ color: '#a5a5b5', fontSize: '0.75rem', marginTop: '3px' }}>
-              <strong>Artengus</strong> uses <strong>1Embed</strong> for playback. If a stream won’t play, try another server using the player controls.
+              Switch players during playback. Artengus remembers your choice on this device.
             </p>
           </div>
         </div>
 
-        {/* Default 1Embed Player Preferences */}
-        <div className="settings-prefs-grid">
+        <div className="settings-input-group">
+          <label htmlFor="default-provider">Default player</label>
+          <select id="default-provider" className="netflix-input" value={playerPrefs.provider}
+            onChange={e => handlePrefChange('provider', e.target.value)}>
+            {PLAYERS.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}
+          </select>
+        </div>
+        {playerPrefs.provider === '1embed' && <div className="settings-prefs-grid">
           <div className="settings-input-group" style={{ marginBottom: 0 }}>
             <label htmlFor="default-server-select" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Server size={11} /> Default Server
@@ -190,7 +204,7 @@ export default function SettingsModal({
               ))}
             </select>
           </div>
-        </div>
+        </div>}
 
         {/* Cross-Device Watchlist & Progress Sync */}
         <div className="settings-divider" />
@@ -293,7 +307,7 @@ export default function SettingsModal({
             className="btn-quick-stream"
           >
             <Play size={14} fill="currentColor" />
-            <span>Launch 1Embed Stream</span>
+            <span>Start playback</span>
           </button>
         </form>
 
@@ -340,3 +354,4 @@ export default function SettingsModal({
     </div>
   );
 }
+

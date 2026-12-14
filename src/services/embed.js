@@ -1,4 +1,26 @@
 export const EMBED_BASE_URL = 'https://1embed.lol';
+export const PLAYERS = [
+  { id: 'vidzee', name: 'VidZee', base: 'https://player.vidzee.wtf/embed' },
+  { id: '1embed', name: '1Embed', base: EMBED_BASE_URL },
+];
+
+export function preferredPlayer(prefs) {
+  const saved = PLAYERS.find(player => player.id === prefs.provider);
+  if (saved) return saved;
+  // Preserve legacy audio and autoplay choices that only 1Embed supports.
+  return prefs.autoplay === false || (prefs.audio && prefs.audio !== 'en')
+    ? PLAYERS.find(player => player.id === '1embed') : PLAYERS[0];
+}
+
+function titlePath({ mediaType, tmdbId, season = 1, episode = 1 }) {
+  const id = encodeURIComponent(String(tmdbId));
+  const number = value => Math.max(1, parseInt(value, 10) || 1);
+  return mediaType === 'tv' ? `tv/${id}/${number(season)}/${number(episode)}` : `movie/${id}`;
+}
+
+export function vidLinkUrl(title) {
+  return 'https://vidlink.pro/' + titlePath(title);
+}
 
 // Cross-origin players need scripts and their own origin for media playback.
 // Leave popups, parent navigation and external app protocols disabled.
@@ -113,6 +135,7 @@ export function getNextServerId(currentServerId) {
 }
 
 export function buildEmbedUrl({
+  provider = '1embed',
   mediaType,
   tmdbId,
   season = 1,
@@ -124,13 +147,9 @@ export function buildEmbedUrl({
   color = '991b1b',
 }) {
   const isTv = mediaType === 'tv';
-  const safeId = encodeURIComponent(String(tmdbId));
-  const safeSeason = Math.max(1, parseInt(season, 10) || 1);
-  const safeEpisode = Math.max(1, parseInt(episode, 10) || 1);
-
-  const basePath = isTv
-    ? `${EMBED_BASE_URL}/tv/${safeId}/${safeSeason}/${safeEpisode}`
-    : `${EMBED_BASE_URL}/movie/${safeId}`;
+  const player = preferredPlayer({ provider });
+  const basePath = player.base + '/' + titlePath({ mediaType, tmdbId, season, episode });
+  if (player.id === 'vidzee') return basePath;
 
   const params = new URLSearchParams();
 

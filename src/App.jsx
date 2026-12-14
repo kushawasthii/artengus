@@ -16,7 +16,7 @@ import {
   MOVIE_GENRES,
   TV_GENRES,
 } from './services/api';
-import { EMBED_SERVERS } from './services/embed';
+import { PLAYERS } from './services/embed';
 import { readStorage, writeStorage, getMediaType, isSameMedia } from './services/storage';
 import {
   Heart,
@@ -297,6 +297,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (document.querySelector('dialog[open]')) return;
         if (activePlayer || selectedMedia || settingsOpen || pending) {
           close();
         } else if (searchQuery) {
@@ -446,10 +447,10 @@ export default function App() {
                   <Sparkles size={18} style={{ color: 'var(--accent-red)' }} />
                   <div>
                     <p className="tmdb-quick-title">
-                      Direct Stream TMDB #{numericSearchId} via 1Embed
+                      Direct Stream TMDB #{numericSearchId}
                     </p>
                     <p className="tmdb-quick-sub">
-                      Launch any TMDB title instantly across EXPO, MOB 4K, NEON, AZURE 4K, MUXE, and SPIDER.
+                      Use your preferred player or switch during playback.
                     </p>
                   </div>
                 </div>
@@ -520,7 +521,7 @@ export default function App() {
                 </h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: '1.5' }}>
                   Try a different spelling or enter a numeric TMDB ID (like <code>550</code> or{' '}
-                  <code>1396</code>) above to stream directly via 1Embed.
+                  <code>1396</code>) above to stream directly.
                 </p>
               </div>
             )}
@@ -724,7 +725,7 @@ export default function App() {
                     <div>
                       <h1 className="browse-title">Movies</h1>
                       <p className="browse-subtitle">
-                        Browse by genre or sort across 6 failover 4K/HD servers
+                        Browse by genre, rating or release date
                       </p>
                     </div>
                   </div>
@@ -833,7 +834,7 @@ export default function App() {
                     <div>
                       <h1 className="browse-title">TV Shows</h1>
                       <p className="browse-subtitle">
-                        Full season playlists with seamless auto-next episode streaming
+                        Browse seasons and pick an episode to play
                       </p>
                     </div>
                   </div>
@@ -1092,15 +1093,15 @@ export default function App() {
               ARTEN<span>G</span>US
             </span>
             <p className="cinema-footer-desc">
-              1Embed streaming with multiple servers, audio tracks and subtitles.
+              Switch players without losing your selected episode.
             </p>
           </div>
           <div className="cinema-footer-servers">
             <span className="cinema-footer-label">
-              <Server size={12} /> Active Stream Nodes:
+              <Server size={12} /> In-app players
             </span>
             <div className="cinema-footer-badges">
-              {EMBED_SERVERS.map((srv) => (
+              {PLAYERS.map((srv) => (
                 <span key={srv.id} className="cinema-footer-node">
                   <span className="cinema-footer-dot" />
                   {srv.name}
