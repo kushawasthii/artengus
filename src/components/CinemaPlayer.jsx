@@ -19,6 +19,8 @@ import {
   Check,
 } from 'lucide-react';
 import { api } from '../services/api';
+import AnimePicker from './AnimePicker';
+import { ANIME_PLAYERS, animeUrl, isAnime } from '../services/anime';
 import {
   EMBED_SERVERS,
   vidZeeUrl,
@@ -48,6 +50,8 @@ const DEFAULT_PREFS = {
 
 export default function CinemaPlayer({
   media,
+  anime,
+  changeAnime,
   initialSeason: currentSeason = 1,
   syncEpisode,
   initialEpisode: currentEpisode = 1,
@@ -79,6 +83,14 @@ export default function CinemaPlayer({
 
   const [iframeLoading, setIframeLoading] = useState(true);
   const [externalActive, setExternalActive] = useState(false);
+  const [pickAnime, setPickAnime] = useState(false);
+  const animeName = ANIME_PLAYERS.find(p => p.id === anime?.source)?.name;
+  const playerName = animeName || '1Embed';
+  const selectAnimePlayer = selection => {
+    setPickAnime(false);
+    setExternalActive(false);
+    changeAnime(selection);
+  };
   const [idCopied, setIdCopied] = useState(false);
   const externalDialog = useRef(null);
   const [officialSite, setOfficialSite] = useState(() => streamingSite(media.homepage));
@@ -134,9 +146,9 @@ export default function CinemaPlayer({
   // Notify parent when watching episode changes
   useEffect(() => {
     if (onProgressUpdate && (media.title || media.name)) {
-      onProgressUpdate(media, currentSeason, currentEpisode);
+      onProgressUpdate(media, currentSeason, currentEpisode, anime);
     }
-  }, [media, currentSeason, currentEpisode, onProgressUpdate]);
+  }, [media, currentSeason, currentEpisode, onProgressUpdate, anime]);
 
   // Load TV show seasons list if not already present on media object
   useEffect(() => {
@@ -209,7 +221,7 @@ export default function CinemaPlayer({
 
   const embedUrl = useMemo(
     () =>
-      buildEmbedUrl({
+      anime ? animeUrl(anime) : buildEmbedUrl({
         mediaType,
         tmdbId: media.id,
         season: currentSeason,
@@ -220,7 +232,7 @@ export default function CinemaPlayer({
         autonext: prefs.autonext,
         color: prefs.color,
       }),
-    [mediaType, media.id, currentSeason, currentEpisode, prefs]
+    [mediaType, media.id, currentSeason, currentEpisode, prefs, anime]
   );
 
   // Show connection feedback beneath the frame until it loads.
@@ -259,9 +271,9 @@ export default function CinemaPlayer({
   const hasPrevSeason = isTv && currentSeasonIndex > 0;
   const hasNextSeason = isTv && currentSeasonIndex >= 0 && currentSeasonIndex < seasons.length - 1;
 
-  const hasPrevEpisode = isTv && (currentEpIndex > 0 || hasPrevSeason);
-  const hasNextEpisode =
-    isTv && ((currentEpIndex >= 0 && currentEpIndex < episodes.length - 1) || hasNextSeason);
+  const episodeReady = isTv && !episodesLoading && currentEpIndex >= 0;
+  const hasPrevEpisode = episodeReady && (currentEpIndex > 0 || hasPrevSeason);
+  const hasNextEpisode = episodeReady && (currentEpIndex < episodes.length - 1 || hasNextSeason);
   const activeEpisodeObj = currentEpIndex >= 0 ? episodes[currentEpIndex] : null;
 
   const handleNextEpisode = () => {
@@ -318,6 +330,8 @@ export default function CinemaPlayer({
       className="player-overlay animate-fade-in"
       style={{ '--player-accent': accentColor }}
     >
+      {pickAnime && <AnimePicker media={media} season={currentSeason} episode={currentEpisode}
+        current={anime} onPick={selectAnimePlayer} onClose={() => setPickAnime(false)} />}
       {/* Player Header Control Bar */}
       <header className="player-header">
         <div className="player-header-left">
@@ -332,7 +346,7 @@ export default function CinemaPlayer({
             <h1 className="player-title">{title}</h1>
             <p className="player-subtitle">
               <span className="player-live-dot" />
-              {isTv
+              {anime ? `${animeName} · ${anime.track}${isTv ? ' · EP ' + anime.aniEp : ''}` : isTv
                 ? `S${currentSeason} • E${currentEpisode}${activeEpisodeObj?.name ? ` — ${activeEpisodeObj.name}` : ''}`
                 : `${activeServer.name} • 1Embed`}
             </p>
@@ -340,10 +354,27 @@ export default function CinemaPlayer({
         </div>
 
         <div className="player-header-right">
+          {(anime || isAnime(media)) && (
+            <button type="button" className="btn-player-icon anime-choose" onClick={() => setPickAnime(true)}>
+              Anime players
+            </button>
+          )}
+          {anime && <>
+            <select className="player-select anime-select" aria-label="Switch anime player"
+              value={anime.source} onChange={event => selectAnimePlayer({ ...anime, source: event.target.value })}>
+              {ANIME_PLAYERS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <button className="btn-player-icon" type="button"
+              onClick={() => selectAnimePlayer({ ...anime, track: anime.track === 'sub' ? 'dub' : 'sub' })}>
+              {anime.track === 'sub' ? 'Try dub' : 'Try sub'}
+            </button>
+            <button type="button" className="btn-player-icon" onClick={() => selectAnimePlayer(null)}>1Embed</button>
+          </>}
           <button type="button" className="btn-player-icon playback-help" aria-haspopup="dialog"
             onClick={showAlternatives}>
             <ExternalLink size={14} /> Servers unavailable?
           </button>
+          {!anime && <>
           {/* Server Selector + Quick Failover Cycle */}
           <div className="player-server-group">
             <div className="player-control-pill" title="Preferred Streaming Server (Auto-failover enabled)">
@@ -528,6 +559,7 @@ export default function CinemaPlayer({
             )}
           </div>
 
+          </>}
           {/* Copy Embed Snippet */}
           <button
             type="button"
@@ -570,12 +602,20 @@ export default function CinemaPlayer({
           onClick={() => externalDialog.current.close()}><X size={18} /></button>
         <h2 id="external-heading">Playback options</h2>
         <p>{title}{isTv && ` · S${currentSeason} E${currentEpisode}`}</p>
-        <p>If all servers failed, this {isTv ? 'episode' : 'movie'} may be missing from 1Embed. Try again later or check another service.</p>
+        <p>If all servers failed, this {isTv ? 'episode' : 'movie'} may be missing from {playerName}. Try again later or check another service.</p>
+        {(anime || isAnime(media)) && <button type="button" className="btn-player-icon anime-choose"
+          onClick={() => { externalDialog.current.close(); setPickAnime(true); }}>Anime players</button>}
         <button type="button" className="btn-player-icon" onClick={retryPlayback}>
-          <RotateCw size={14} /> Retry 1Embed
+          <RotateCw size={14} /> Retry {playerName}
         </button>
         <h3>External links</h3>
         <p>Opening a link stops this player. New tabs can show ads or redirect you. Availability varies by region.</p>
+        {(anime || isAnime(media)) && (
+          <a href={'https://anikoto.cz/filter?keyword=' + encodeURIComponent(title)}
+            target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+            Find this title on Anikoto <ExternalLink size={16} />
+          </a>
+        )}
         {officialSite && (
           <a href={officialSite.href} target="_blank" rel="noopener noreferrer" onClick={openExternal}>
             View on {officialSite.name} <ExternalLink size={16} />
@@ -611,7 +651,7 @@ export default function CinemaPlayer({
           {externalActive ? (
             <div className="player-return">
               <button type="button" className="btn-main-play" onClick={() => setExternalActive(false)}>
-                <Play size={16} /> Play here with 1Embed
+                <Play size={16} /> Play here with {playerName}
               </button>
             </div>
           ) : <>
@@ -620,10 +660,10 @@ export default function CinemaPlayer({
               <div className="spinner" style={{ borderTopColor: accentColor }} />
               <div className="player-loading-meta">
                 <span className="player-loading-badge" style={{ borderColor: accentColor }}>
-                  1Embed
+                  {playerName}
                 </span>
                 <p className="player-loading-text">
-                  Connecting to {activeServer.name}…
+                  Connecting to {animeName || activeServer.name}…
                 </p>
               </div>
             </div>
@@ -749,3 +789,4 @@ export default function CinemaPlayer({
     </div>
   );
 }
+

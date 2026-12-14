@@ -3263,3 +3263,21 @@ a:focus-visible {
   .player-header-right { gap: 6px; }
   .player-header .btn-player-icon { min-height: 36px; }
 }
+
+.anime-picker form, .anime-picker label { display: grid; gap: 8px; min-width: 0; }
+.anime-picker form { gap: 14px; }
+.anime-picker label { color: #e6e6ed; font-size: .79rem; font-weight: 600; }
+.anime-picker small { color: #bcbccb; line-height: 1.5; }
+.anime-picker .netflix-input { min-width: 0; padding: 9px; }
+.anime-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.anime-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.anime-options button { flex: 1; padding: 9px 7px; }
+.anime-options [aria-pressed="true"], .btn-player-icon.anime-choose {
+  color: white;
+  background: #a11d32;
+  border-color: #e74961;
+}
+.anime-picker .btn-main-play { justify-content: center; min-height: 42px; }
+.anime-picker .btn-main-play:disabled { opacity: .5; cursor: default; }
+.anime-select { border: 1px solid #444450; padding: 8px; border-radius: 7px; }
+.external-players .anime-choose { margin: 0 8px 8px 0; }

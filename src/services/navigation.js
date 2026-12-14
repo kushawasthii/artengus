@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, MOVIE_GENRES, TV_GENRES, STREAMING_PROVIDERS } from './api';
 import { getMediaType, isSameMedia } from './storage';
+import { animeParams, animeSelection, nextAnimeEpisode } from './anime';
 
 const pages = {
   home: 'Home', movies: 'Movies', tv: 'TV Shows', anime: 'Anime',
@@ -75,11 +76,15 @@ export function useNavigation(apiKey) {
     navigate(page + (key ? '/' + key : ''), next, replace, replace ? window.history.state : null);
   }, [navigate, params, page, key]);
 
-  function open(view, data, season = 1, episode = 1) {
+  function open(view, data, season = 1, episode = 1, anime) {
     const next = new URLSearchParams(params);
     if (tab !== 'home') next.set('from', tab);
     next.delete('season');
     next.delete('episode');
+    for (const [name, value] of Object.entries(animeParams(anime))) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
     let path = view;
     if (data) {
       const kind = getMediaType(data);
@@ -95,7 +100,7 @@ export function useNavigation(apiKey) {
   function close() {
     if (window.history.state?.canGoBack) return window.history.back();
     const next = new URLSearchParams(params);
-    for (const name of ['from', 'season', 'episode']) next.delete(name);
+    for (const name of ['from', 'season', 'episode', ...Object.keys(animeParams())]) next.delete(name);
     navigate(tab, next, true);
   }
 
@@ -106,11 +111,13 @@ export function useNavigation(apiKey) {
 
   const season = positive(params.get('season'));
   const episode = positive(params.get('episode'));
+  const anime = useMemo(() => animeSelection(params.get('source'), params.get('aniId'),
+    params.get('aniEp'), params.get('track')), [params]);
   const syncEpisode = useCallback((s, e) => {
     if (page === 'watch' && type === 'tv' && (s !== season || e !== episode)) {
-      update({ season: s, episode: e }, true);
+      update({ season: s, episode: e, ...animeParams(nextAnimeEpisode(anime, season, episode, s, e)) }, true);
     }
-  }, [page, type, season, episode, update]);
+  }, [page, type, season, episode, update, anime]);
 
   return {
     currentTab: tab, setCurrentTab: name => navigate(name, new URLSearchParams()),
@@ -131,8 +138,9 @@ export function useNavigation(apiKey) {
     selectedMedia: page === 'title' ? item : null,
     setSelectedMedia: data => open('title', data),
     // The player only needs an ID. Resolve the title in parallel on direct links.
-    activePlayer: page === 'watch' ? { media: item || target, season, episode } : null,
-    handlePlayMedia: (data, s, e) => open('watch', data, s, e),
+    activePlayer: page === 'watch' ? { media: item || target, season, episode, anime } : null,
+    handlePlayMedia: (data, s, e, selection) => open('watch', data, s, e, selection),
+    changeAnime: selection => update(animeParams(selection), true),
     syncEpisode,
   };
 }

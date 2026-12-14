@@ -76,7 +76,7 @@ export default function App() {
     currentTab, setCurrentTab, movieGenre, movieSort, tvGenre, tvSort, animeFilter,
     selectedProvider, setSelectedProvider, searchFilter, searchQuery, setSearchQuery,
     settingsOpen, openSettings, selectedMedia, setSelectedMedia, activePlayer,
-    handlePlayMedia, close, update, pending, season, syncEpisode, listType, listSort, clip,
+    handlePlayMedia, close, update, pending, season, syncEpisode, changeAnime, listType, listSort, clip,
   } = useNavigation(apiKey);
 
   // On a direct watch link, defer browsing requests until the viewer leaves.
@@ -346,7 +346,7 @@ export default function App() {
     });
   }, []);
 
-  const handleProgressUpdate = useCallback((media, season = 1, episode = 1) => {
+  const handleProgressUpdate = useCallback((media, season = 1, episode = 1, anime = null) => {
     setHistory((prev) => {
       const mediaType = getMediaType(media);
       const filtered = prev.filter((item) => !isSameMedia(item, media));
@@ -355,6 +355,7 @@ export default function App() {
         media_type: mediaType,
         lastSeason: season,
         lastEpisode: episode,
+        lastAnime: anime,
         watchedAt: Date.now(),
       };
       return [updated, ...filtered].slice(0, 15);
@@ -624,7 +625,7 @@ export default function App() {
                           title="Continue Watching"
                           items={history}
                           onMediaClick={setSelectedMedia}
-                          onPlayClick={handlePlayMedia}
+                          onPlayClick={(item, s, e) => handlePlayMedia(item, s, e, item.lastAnime)}
                           watchlist={watchlist}
                           onToggleWatchlist={handleToggleWatchlist}
                           isHistoryRow
@@ -927,7 +928,7 @@ export default function App() {
                     <div>
                       <h1 className="browse-title">Anime</h1>
                       <p className="browse-subtitle">
-                        Multi-dub &amp; subbed Japanese animation series and films
+                        Open a title and choose Anime players for AniFlow, Anikoto or VidPlus.
                       </p>
                     </div>
                   </div>
@@ -1148,6 +1149,8 @@ export default function App() {
         <CinemaPlayer
           key={getMediaType(activePlayer.media) + activePlayer.media.id}
           syncEpisode={syncEpisode}
+          anime={activePlayer.anime}
+          changeAnime={changeAnime}
           media={activePlayer.media}
           initialSeason={activePlayer.season}
           initialEpisode={activePlayer.episode}
