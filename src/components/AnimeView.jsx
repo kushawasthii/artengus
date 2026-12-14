@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Link2, ListVideo, Play, Plus, RotateCw, Search, Star, X } from 'lucide-react';
 import { animeEntry, animeTitle, airedEpisodes, animeUrl, searchAnime, matchAnime, ANIME_PLAYERS } from '../services/anime';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
@@ -61,6 +61,8 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   const [picker, setPicker] = useState(false);
   const [copied, setCopied] = useState(false);
   const [reload, setReload] = useState(0);
+  const loadingTimer = useRef(null);
+  const [slow, setSlow] = useState(false);
   const [video, setVideo] = useState(null);
   const [trailer, setTrailer] = useState(false);
   const [provider, setProvider] = useState(current?.source || ANIME_PLAYERS.find(p => p.id === saved.source)?.id || 'aniflow');
@@ -150,6 +152,13 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
 
   const canPlay = Boolean(count && entry);
   const frameUrl = current && (canPlay || (!entry && chosen === current.aniId)) ? animeUrl(current) : null;
+  const frameKey = frameUrl + ':' + reload;
+  useLayoutEffect(() => {
+    setSlow(false);
+    if (!frameUrl) return;
+    loadingTimer.current = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(loadingTimer.current);
+  }, [frameUrl, frameKey]);
 
   return (
     <div ref={view} className={'anime-view custom-scrollbar' + (player ? ' is-playing' : '')}>
@@ -168,7 +177,8 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
           <div className="anime-main">
             {player || trailer ? <>
               <div className="anime-screen">
-                {frameUrl || trailer ? <iframe key={reload} title={label} sandbox={PLAYER_SANDBOX}
+                {frameUrl || trailer ? <iframe key={frameKey} title={label} sandbox={PLAYER_SANDBOX}
+                  onLoad={() => { clearTimeout(loadingTimer.current); setSlow(false); }}
                   src={trailer ? 'https://www.youtube.com/embed/' + video.key + '?autoplay=1' : frameUrl}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
                   referrerPolicy={trailer ? 'strict-origin-when-cross-origin' : 'no-referrer'} />
@@ -211,7 +221,9 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
               </div>
               {player && <button aria-label="Reload player" onClick={() => setReload(n => n + 1)}><RotateCw size={16}/></button>}
             </section>
-            {source !== 'aniflow' && <p className="anime-note">If this player is unavailable, try AniFlow.</p>}
+            {player && <p className="anime-note" role="status">{slow
+              ? 'Still loading. Try another player above or reload. Your episode and audio selection will stay the same.'
+              : 'No video? Switch players above to try the same episode.'}</p>}
             <div className="anime-mapping">
               {source === 'anikoto' && label && <a href={'https://anikoto.cz/filter?keyword=' + encodeURIComponent(label)}
                 target="_blank" rel="noopener noreferrer">Search Anikoto externally <ExternalLink size={13}/></a>}
