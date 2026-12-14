@@ -55,7 +55,7 @@ export function useNavigation(apiKey) {
   const searchQuery = params.get('q') || '';
   useEffect(() => {
     const label = page === 'settings' ? 'Settings' : item?.title || item?.name ||
-      (searchQuery ? 'Search for ' + searchQuery : pages[tab]);
+      (page === 'watch' ? 'Player' : searchQuery ? 'Search for ' + searchQuery : pages[tab]);
     document.title = label + ' | Artengus';
   }, [page, item, tab, searchQuery]);
 
