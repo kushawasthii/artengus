@@ -40,7 +40,7 @@ export default function SettingsModal({
     const stored =
       readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {});
     return {
-      server: normalizeServerId(stored.server, 's6'),
+      server: normalizeServerId(stored.server),
       audio: normalizeAudioCode(stored.audio, 'en'),
       autoplay: stored.autoplay ?? true,
       autonext: stored.autonext ?? true,

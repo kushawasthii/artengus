@@ -126,11 +126,12 @@ export function useNavigation(apiKey) {
     listType: choice('list', ['movie', 'tv']),
     listSort: choice('order', ['name', 'rating'], 'recent'),
     clip: params.get('clip'), update, close, season,
-    pending: key && !item,
+    pending: page === 'title' && !item,
     settingsOpen: page === 'settings', openSettings: () => open('settings'),
     selectedMedia: page === 'title' ? item : null,
     setSelectedMedia: data => open('title', data),
-    activePlayer: page === 'watch' && item ? { media: item, season, episode } : null,
+    // The player only needs an ID. Resolve the title in parallel on direct links.
+    activePlayer: page === 'watch' ? { media: item || target, season, episode } : null,
     handlePlayMedia: (data, s, e) => open('watch', data, s, e),
     syncEpisode,
   };

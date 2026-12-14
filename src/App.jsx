@@ -79,6 +79,14 @@ export default function App() {
     handlePlayMedia, close, update, pending, season, syncEpisode, listType, listSort, clip,
   } = useNavigation(apiKey);
 
+  // On a direct watch link, defer browsing requests until the viewer leaves.
+  // Keep an existing catalog mounted so returning preserves the scroll position.
+  const [catalogStarted, setCatalogStarted] = useState(() => !activePlayer);
+  const deferCatalog = !catalogStarted && Boolean(activePlayer);
+  useEffect(() => {
+    if (!deferCatalog) setCatalogStarted(true);
+  }, [deferCatalog]);
+
   const savedItems = useMemo(() => {
     const items = watchlist.filter(item => listType === 'all' || getMediaType(item) === listType);
     if (listSort === 'name') {
@@ -126,6 +134,7 @@ export default function App() {
 
   // Fetch main catalog rows
   useEffect(() => {
+    if (deferCatalog) return;
     let active = true;
 
     async function loadAllContent() {
@@ -183,11 +192,11 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [apiKey]);
+  }, [apiKey, deferCatalog]);
 
   // Load filtered Movies catalog when genre/sort changes
   useEffect(() => {
-    if (currentTab !== 'movies' || (movieGenre === 'all' && movieSort === 'popularity.desc')) {
+    if (deferCatalog || currentTab !== 'movies' || (movieGenre === 'all' && movieSort === 'popularity.desc')) {
       return;
     }
     let active = true;
@@ -208,11 +217,11 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [currentTab, movieGenre, movieSort, apiKey]);
+  }, [currentTab, movieGenre, movieSort, apiKey, deferCatalog]);
 
   // Load filtered TV catalog when genre/sort changes
   useEffect(() => {
-    if (currentTab !== 'tv' || (tvGenre === 'all' && tvSort === 'popularity.desc')) {
+    if (deferCatalog || currentTab !== 'tv' || (tvGenre === 'all' && tvSort === 'popularity.desc')) {
       return;
     }
     let active = true;
@@ -233,11 +242,11 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [currentTab, tvGenre, tvSort, apiKey]);
+  }, [currentTab, tvGenre, tvSort, apiKey, deferCatalog]);
 
   // Load Streaming Provider Hub items when selected
   useEffect(() => {
-    if (!selectedProvider) {
+    if (deferCatalog || !selectedProvider) {
       setProviderItems([]);
       return;
     }
@@ -255,12 +264,12 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [selectedProvider, apiKey]);
+  }, [selectedProvider, apiKey, deferCatalog]);
 
   // Handle Search Input with debounce
   useEffect(() => {
     const trimmed = searchQuery.trim();
-    if (!trimmed) {
+    if (deferCatalog || !trimmed) {
       setSearchResults([]);
       setSearchLoading(false);
       return;
@@ -282,7 +291,7 @@ export default function App() {
     }, 300);
 
     return () => { active = false; clearTimeout(delayDebounce); };
-  }, [searchQuery, apiKey]);
+  }, [searchQuery, apiKey, deferCatalog]);
 
   // Global keyboard shortcuts (Esc to close overlay, '/' to focus search)
   useEffect(() => {
@@ -388,7 +397,7 @@ export default function App() {
 
   return (
     <div className="app-container">
-      <div inert={hasOverlay} style={{ display: 'contents' }}>
+      {!deferCatalog && <div inert={hasOverlay} style={{ display: 'contents' }}>
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -1101,7 +1110,7 @@ export default function App() {
           </div>
         </div>
       </footer>
-      </div>
+      </div>}
 
       {/* SETTINGS MODAL */}
       {settingsOpen && (

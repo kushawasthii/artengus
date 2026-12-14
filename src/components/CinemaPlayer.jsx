@@ -20,6 +20,7 @@ import {
 import { api } from '../services/api';
 import {
   EMBED_SERVERS,
+  DEFAULT_SERVER,
   AUDIO_LANGUAGES,
   PLAYER_COLORS,
   PLAYER_SANDBOX,
@@ -34,7 +35,7 @@ import {
 import { readStorage, writeStorage, getMediaType } from '../services/storage';
 
 const DEFAULT_PREFS = {
-  server: 's6',
+  server: DEFAULT_SERVER,
   audio: 'en',
   autoplay: true,
   autonext: true,
@@ -77,7 +78,7 @@ export default function CinemaPlayer({
   const [showColorMenu, setShowColorMenu] = useState(false);
   const [hexDraft, setHexDraft] = useState(`#${prefs.color}`);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
 
   const colorMenuRef = useRef(null);
   const shortcutsMenuRef = useRef(null);
@@ -86,7 +87,7 @@ export default function CinemaPlayer({
 
   const mediaType = getMediaType(media);
   const isTv = mediaType === 'tv';
-  const title = media.title || media.name || 'Untitled';
+  const title = media.title || media.name || 'Loading title…';
 
   // Sync preferences to localStorage
   useEffect(() => {
@@ -123,7 +124,7 @@ export default function CinemaPlayer({
 
   // Notify parent when watching episode changes
   useEffect(() => {
-    if (onProgressUpdate) {
+    if (onProgressUpdate && (media.title || media.name)) {
       onProgressUpdate(media, currentSeason, currentEpisode);
     }
   }, [media, currentSeason, currentEpisode, onProgressUpdate]);
@@ -214,11 +215,9 @@ export default function CinemaPlayer({
     [mediaType, media.id, currentSeason, currentEpisode, prefs]
   );
 
-  // Trigger loading shimmer whenever embed URL or manual reload changes
+  // Show connection feedback beneath the frame until it loads.
   useEffect(() => {
     setIframeLoading(true);
-    const timer = setTimeout(() => setIframeLoading(false), 2400);
-    return () => clearTimeout(timer);
   }, [embedUrl, reloadNonce]);
 
   const updatePref = (key, value) => {
@@ -338,6 +337,7 @@ export default function CinemaPlayer({
               aria-label="Switch to next streaming server"
             >
               <ArrowRightLeft size={14} />
+              <span>Try next server</span>
             </button>
           </div>
 
@@ -553,6 +553,7 @@ export default function CinemaPlayer({
             sandbox={PLAYER_SANDBOX}
             key={`${embedUrl}-${reloadNonce}`}
             src={embedUrl}
+            fetchPriority="high"
             title={`Streaming ${title}`}
             width="100%"
             height="100%"

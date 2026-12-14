@@ -4,8 +4,9 @@ export const EMBED_BASE_URL = 'https://1embed.lol';
 // Leave popups, parent navigation and external app protocols disabled.
 export const PLAYER_SANDBOX = 'allow-scripts allow-same-origin';
 
+export const DEFAULT_SERVER = 's1';
 export const EMBED_SERVERS = [
-  { id: 's6', name: 'EXPO', badge: 'Default', note: 'Auto-failover primary' },
+  { id: 's6', name: 'EXPO', badge: 'HD', note: 'HD stream' },
   { id: 's5', name: 'MOB', badge: '4K', note: 'High-bitrate 4K' },
   { id: 's2', name: 'NEON', badge: 'Fast', note: 'Low-latency mirror' },
   { id: 's1', name: 'AZURE', badge: '4K', note: 'Ultra HD stream' },
@@ -93,7 +94,7 @@ export function sanitizeHexColor(value, fallback = '991b1b') {
   return HEX_COLOR_RE.test(cleaned) ? cleaned.toLowerCase() : fallback;
 }
 
-export function normalizeServerId(server, fallback = 's6') {
+export function normalizeServerId(server, fallback = DEFAULT_SERVER) {
   const cleaned = String(server || '').trim().toLowerCase();
   return VALID_SERVER_IDS.has(cleaned) ? cleaned : fallback;
 }
@@ -116,7 +117,7 @@ export function buildEmbedUrl({
   tmdbId,
   season = 1,
   episode = 1,
-  server = 's6',
+  server = DEFAULT_SERVER,
   audio = 'en',
   autoplay = false,
   autonext = false,
@@ -133,10 +134,8 @@ export function buildEmbedUrl({
 
   const params = new URLSearchParams();
 
-  const safeServer = normalizeServerId(server, 's6');
-  if (safeServer !== 's6') {
-    params.set('server', safeServer);
-  }
+  // Omitting the preference lets the provider pick a different first server.
+  params.set('server', normalizeServerId(server));
 
   const safeAudio = normalizeAudioCode(audio, 'en');
   if (safeAudio !== 'en') {
