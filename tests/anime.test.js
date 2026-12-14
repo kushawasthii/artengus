@@ -1,6 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { animeSelection, animeUrl, isAnime, nextAnimeEpisode } from '../src/services/anime.js';
+import { airedEpisodes, matchAnime, animeSelection, animeUrl, isAnime, nextAnimeEpisode } from '../src/services/anime.js';
+
+test('episode grids follow aired numbers for a single AniList entry', () => {
+  assert.equal(airedEpisodes({ status: 'FINISHED', episodes: 37 }), 37);
+  assert.equal(airedEpisodes({ status: 'RELEASING', episodes: 24, nextAiringEpisode: { episode: 8 } }), 7);
+  assert.equal(airedEpisodes({ airingSchedule: { nodes: [{ episode: 1180 }, { episode: 1179 }] } }), 1180);
+  assert.equal(airedEpisodes({ streamingEpisodes: [{ title: 'Episode 42 - Finale' }] }), 42);
+  assert.equal(airedEpisodes({ format: 'MOVIE', status: 'NOT_YET_RELEASED' }), 0);
+  assert.equal(airedEpisodes({ format: 'MOVIE', status: 'FINISHED' }), 1);
+});
+
+test('match by format, original title and year, leaving ambiguous remakes to the viewer', () => {
+  const show = { format: 'TV', title: { native: 'ワンピース' }, startDate: { year: 1999 } };
+  const film = { ...show, format: 'MOVIE' };
+  const newer = { ...show, startDate: { year: 2026 } };
+  const items = [film, newer, show];
+  const media = { original_name: 'ワンピース', first_air_date: '1999-10-20' };
+  assert.equal(matchAnime(items, media, false), show);
+  assert.equal(matchAnime(items, media, true), film);
+  assert.equal(matchAnime(items, { original_name: media.original_name }, false), null);
+  assert.ok(isAnime({ animeCatalog: true }));
+});
 
 test('anime controls support both catalog and full details metadata', () => {
   assert.ok(isAnime({ original_language: 'ja', genre_ids: [16] }));

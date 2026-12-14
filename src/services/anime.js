@@ -5,8 +5,8 @@ export const ANIME_PLAYERS = [
 ];
 
 export function isAnime(media) {
-  return media?.original_language === 'ja' &&
-    (media.genre_ids?.includes(16) || media.genres?.some(g => g?.id === 16 || g === 'Animation'));
+  return Boolean(media?.animeCatalog || (media?.original_language === 'ja' &&
+    (media.genre_ids?.includes(16) || media.genres?.some(g => g?.id === 16 || g === 'Animation'))));
 }
 
 const valid = value => /^[1-9]\d{0,8}$/.test(String(value));
@@ -39,20 +39,71 @@ export function animeUrl({ source, aniId, aniEp, track }) {
   }
 }
 
-const query = `query SearchAnime($title: String!) {
-  Page(perPage: 15) {
-    media(type: ANIME, search: $title, isAdult: false, sort: SEARCH_MATCH) {
-      id title { english romaji } format episodes startDate { year }
-    }
+const fields = `id title { english romaji native } format episodes status startDate { year }
+  nextAiringEpisode { episode } coverImage { large } bannerImage`;
+const searchQuery = `query SearchAnime($title: String!) {
+  Page(perPage: 24) {
+    media(type: ANIME, search: $title, isAdult: false, sort: SEARCH_MATCH) { ${fields} }
+  }
+}`;
+const entryQuery = `query AnimeEpisodes($id: Int!) {
+  Media(id: $id, type: ANIME, isAdult: false) {
+    ${fields}
+    averageScore genres duration
+    airingSchedule(notYetAired: false, perPage: 5) { nodes { episode } }
+    streamingEpisodes { title }
+    relations { edges { relationType node { id type isAdult format title { english romaji } startDate { year } } } }
   }
 }`;
 
-export async function searchAnime(title, signal) {
-  const response = await fetch('https://graphql.anilist.co', {
-    method: 'POST', signal,
+const cache = new Map();
+async function request(query, variables) {
+  const key = JSON.stringify(variables);
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.promise;
+  const promise = fetch('https://graphql.anilist.co', {
+    method: 'POST', signal: AbortSignal.timeout(10000),
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables: { title } }),
-  });
-  if (!response.ok) throw new Error('AniList unavailable');
-  return (await response.json()).data.Page.media;
+    body: JSON.stringify({ query, variables }),
+  }).then(async response => {
+    if (!response.ok) throw new Error('AniList unavailable');
+    const result = await response.json();
+    if (!result.data || result.errors) throw new Error('AniList entry unavailable');
+    return result.data;
+  }).catch(error => { cache.delete(key); throw error; });
+  cache.set(key, { expires: Date.now() + 300000, promise });
+  return promise;
 }
+
+export async function searchAnime(title) {
+  return (await request(searchQuery, { title })).Page.media;
+}
+
+export async function animeEntry(id) {
+  return (await request(entryQuery, { id: Number(id) })).Media;
+}
+
+export function airedEpisodes(entry) {
+  if (!entry || entry.status === 'NOT_YET_RELEASED') return 0;
+  if (entry.format === 'MOVIE') return 1;
+  if (entry.status === 'FINISHED' && entry.episodes) return entry.episodes;
+  if (entry.nextAiringEpisode?.episode) return Math.max(0, entry.nextAiringEpisode.episode - 1);
+  const schedule = entry.airingSchedule?.nodes?.map(n => n.episode) || [];
+  const streamed = entry.streamingEpisodes?.map(e => Number(e.title?.match(/^Episode\s+(\d+)\b/i)?.[1]) || 0) || [];
+  return Math.max(0, ...schedule, ...streamed) || entry.episodes || 0;
+}
+
+export function animeTitle(item) {
+  return item?.title?.english || item?.title?.romaji || item?.title?.native || '';
+}
+
+const normalize = text => (text || '').normalize('NFKC').toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, '');
+export function matchAnime(results, media, movie) {
+  const names = [media.title, media.name, media.original_name, media.original_title].map(normalize).filter(Boolean);
+  const year = Number((media.release_date || media.first_air_date || '').slice(0, 4));
+  const candidates = results.filter(entry => (entry.format === 'MOVIE') === movie &&
+    Object.values(entry.title).some(name => names.includes(normalize(name))));
+  return candidates.find(entry => entry.startDate?.year === year) ||
+    (candidates.length === 1 && (!year || Math.abs(candidates[0].startDate?.year - year) <= 1) ? candidates[0] : null);
+}
+ 

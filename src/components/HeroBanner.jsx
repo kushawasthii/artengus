@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Info, Plus, Check, ChevronLeft, ChevronRight, Star, Sparkles } from 'lucide-react';
 import { getMediaType, isSameMedia } from '../services/storage';
+import { isAnime } from '../services/anime';
 
 export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist = [], onToggleWatchlist }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -26,8 +27,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
   const media = slides[activeIndex] || slides[0];
   const title = media.title || media.name || 'Untitled';
   const overview = media.overview || 'No synopsis available.';
-  const rating = media.vote_average ? (media.vote_average * 10).toFixed(0) : '85';
-  const voteScore = media.vote_average ? media.vote_average.toFixed(1) : '8.5';
+  const voteScore = media.vote_average ? media.vote_average.toFixed(1) : 'NR';
   const releaseDate = media.release_date || media.first_air_date;
   const year = releaseDate ? releaseDate.split('-')[0] : 'N/A';
 
@@ -37,7 +37,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
     : null;
 
   const isTv = getMediaType(media) === 'tv';
-  const typeLabel = isTv ? 'TV Series' : 'Movie';
+  const typeLabel = isAnime(media) ? 'Anime' : isTv ? 'TV Series' : 'Movie';
   const inWatchlist = watchlist.some((w) => isSameMedia(w, media));
 
   const handlePrev = () => {
@@ -75,23 +75,18 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
       <div key={`panel-${media.id}`} className="hero-content-panel">
         <div className="hero-eyebrow">
           <Sparkles size={12} />
-          <span>Spotlight Feature</span>
+          <span>In the spotlight</span>
         </div>
 
-        {/* Meta Ratings Row */}
+        <h1 className="hero-title">{title}</h1>
         <div className="hero-meta-row">
           <span className="hero-spotlight-pill">
             <Star size={11} fill="#fbbf24" color="#fbbf24" />
             <span>{voteScore}</span>
           </span>
-          <span className="match-tag">{rating}% Match</span>
           <span className="hero-meta-year">{year}</span>
           <span className="hero-meta-badge type-tag">{typeLabel}</span>
-          <span className="hero-meta-badge">4K HDR</span>
         </div>
-
-        {/* Big Bold Headline Title */}
-        <h1 className="hero-title">{title}</h1>
 
         {/* Synopsis Overview Paragraph */}
         <p className="hero-overview">{overview}</p>

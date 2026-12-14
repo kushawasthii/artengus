@@ -1,4 +1,7 @@
 import { useNavigation } from './services/navigation';
+import { ANIME_PLAYERS, isAnime } from './services/anime';
+import AnimeView from './components/AnimeView';
+import './theme.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -44,6 +47,11 @@ const SEARCH_FILTERS = [
 ];
 
 export default function App() {
+  const [theme, setTheme] = useState(() => readStorage('artengus_theme', 'crimson'));
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    writeStorage('artengus_theme', theme);
+  }, [theme]);
   // Movies & TV catalogs
   const [movieCatalog, setMovieCatalog] = useState([]);
   const [movieCatalogLoading, setMovieCatalogLoading] = useState(false);
@@ -81,8 +89,8 @@ export default function App() {
 
   // On a direct watch link, defer browsing requests until the viewer leaves.
   // Keep an existing catalog mounted so returning preserves the scroll position.
-  const [catalogStarted, setCatalogStarted] = useState(() => !activePlayer);
-  const deferCatalog = !catalogStarted && Boolean(activePlayer);
+  const [catalogStarted, setCatalogStarted] = useState(() => !activePlayer && !pending);
+  const deferCatalog = !catalogStarted && Boolean(activePlayer || pending);
   useEffect(() => {
     if (!deferCatalog) setCatalogStarted(true);
   }, [deferCatalog]);
@@ -396,6 +404,9 @@ export default function App() {
   const isInitialSkeleton = loading && trending.length === 0;
   const showMovieGrid = movieGenre !== 'all' || movieSort !== 'popularity.desc';
   const showTvGrid = tvGenre !== 'all' || tvSort !== 'popularity.desc';
+  const viewedMedia = selectedMedia || activePlayer?.media;
+  const animeMode = Boolean(activePlayer?.anime || isAnime(viewedMedia));
+  const animePage = currentTab === 'anime' || animeMode;
 
   return (
     <div className="app-container">
@@ -928,7 +939,7 @@ export default function App() {
                     <div>
                       <h1 className="browse-title">Anime</h1>
                       <p className="browse-subtitle">
-                        Open a title and choose Anime players for AniFlow, Anikoto or VidPlus.
+                        Find a series or film and explore its episodes on AniList.
                       </p>
                     </div>
                   </div>
@@ -1099,10 +1110,10 @@ export default function App() {
           </div>
           <div className="cinema-footer-servers">
             <span className="cinema-footer-label">
-              <Server size={12} /> 1Embed servers
+              <Server size={12} /> {animePage ? 'Anime players' : '1Embed servers'}
             </span>
             <div className="cinema-footer-badges">
-              {EMBED_SERVERS.map((srv) => (
+              {(animePage ? ANIME_PLAYERS : EMBED_SERVERS).map((srv) => (
                 <span key={srv.id} className="cinema-footer-node">
                   <span className="cinema-footer-dot" />
                   {srv.name}
@@ -1117,6 +1128,9 @@ export default function App() {
       {/* SETTINGS MODAL */}
       {settingsOpen && (
         <SettingsModal
+          theme={theme}
+          onThemeChange={setTheme}
+          animePage={animePage}
           currentKey={apiKey}
           onSave={handleSaveApiKey}
           onQuickStream={handlePlayMedia}
@@ -1130,7 +1144,21 @@ export default function App() {
       {pending && <div className="modal-overlay" role="status">
         <button className="filter-pill" onClick={close}>Loading title… Cancel</button>
       </div>}
-      {selectedMedia && (
+      {animeMode && (
+        <AnimeView
+          key={getMediaType(viewedMedia) + viewedMedia.id + Boolean(activePlayer)}
+          media={viewedMedia}
+          player={activePlayer}
+          onClose={close}
+          onPlay={handlePlayMedia}
+          onProgressUpdate={handleProgressUpdate}
+          changeAnime={changeAnime}
+          watchlist={watchlist.some(w => isSameMedia(w, viewedMedia))}
+          onToggleWatchlist={handleToggleWatchlist}
+          apiKey={apiKey}
+        />
+      )}
+      {selectedMedia && !animeMode && (
         <DetailsModal
           key={getMediaType(selectedMedia) + selectedMedia.id}
           selectedSeason={season}
@@ -1145,12 +1173,10 @@ export default function App() {
       )}
 
       {/* FULL SCREEN 1EMBED CINEMA PLAYER */}
-      {activePlayer && (
+      {activePlayer && !animeMode && (
         <CinemaPlayer
           key={getMediaType(activePlayer.media) + activePlayer.media.id}
           syncEpisode={syncEpisode}
-          anime={activePlayer.anime}
-          changeAnime={changeAnime}
           media={activePlayer.media}
           initialSeason={activePlayer.season}
           initialEpisode={activePlayer.episode}

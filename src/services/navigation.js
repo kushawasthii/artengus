@@ -34,7 +34,8 @@ export function useNavigation(apiKey) {
     if (!id) return null;
     const item = { id: Number(id), media_type: type };
     const cached = window.history.state?.media;
-    return isSameMedia(cached, item) ? cached : item;
+    const numericTitle = /^TMDB (Movie|Series|Show) #/.test(cached?.title || cached?.name);
+    return isSameMedia(cached, item) && !numericTitle ? cached : item;
   }, [type, id]);
 
   useEffect(() => {
@@ -113,6 +114,9 @@ export function useNavigation(apiKey) {
   const episode = positive(params.get('episode'));
   const anime = useMemo(() => animeSelection(params.get('source'), params.get('aniId'),
     params.get('aniEp'), params.get('track')), [params]);
+  const changeAnime = useCallback(selection => {
+    update({ ...animeParams(selection), episode: type === 'tv' ? selection.aniEp : null }, true);
+  }, [type, update]);
   const syncEpisode = useCallback((s, e) => {
     if (page === 'watch' && type === 'tv' && (s !== season || e !== episode)) {
       update({ season: s, episode: e, ...animeParams(nextAnimeEpisode(anime, season, episode, s, e)) }, true);
@@ -133,14 +137,14 @@ export function useNavigation(apiKey) {
     listType: choice('list', ['movie', 'tv']),
     listSort: choice('order', ['name', 'rating'], 'recent'),
     clip: params.get('clip'), update, close, season,
-    pending: page === 'title' && !item,
+    pending: Boolean(key && !item && !anime),
     settingsOpen: page === 'settings', openSettings: () => open('settings'),
     selectedMedia: page === 'title' ? item : null,
     setSelectedMedia: data => open('title', data),
-    // The player only needs an ID. Resolve the title in parallel on direct links.
-    activePlayer: page === 'watch' ? { media: item || target, season, episode, anime } : null,
+    // Identify the catalog type before mounting a player on an unclassified link.
+    activePlayer: page === 'watch' && (item || anime) ? { media: item || target, season, episode, anime } : null,
     handlePlayMedia: (data, s, e, selection) => open('watch', data, s, e, selection),
-    changeAnime: selection => update(animeParams(selection), true),
+    changeAnime,
     syncEpisode,
   };
 }

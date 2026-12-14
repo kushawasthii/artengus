@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, Plus, Check, X, Info, Star } from 'lucide-react';
 import { getMediaType } from '../services/storage';
+import { isAnime } from '../services/anime';
 
 export default function MediaCard({
   media,
@@ -16,11 +17,11 @@ export default function MediaCard({
   const imgRef = useRef(null);
 
   const title = media.title || media.name || 'Untitled';
-  const matchRating = media.vote_average ? (media.vote_average * 10).toFixed(0) : '85';
-  const voteScore = media.vote_average ? media.vote_average.toFixed(1) : '8.5';
+  const voteScore = media.vote_average ? media.vote_average.toFixed(1) : 'NR';
   const releaseDate = media.release_date || media.first_air_date;
   const year = releaseDate ? releaseDate.split('-')[0] : 'N/A';
   const isTv = getMediaType(media) === 'tv';
+  const type = isAnime(media) ? 'Anime' : isTv ? 'Series' : 'Movie';
 
   // Reset image load/error state if media backdrop changes and handle cached images
   useEffect(() => {
@@ -50,12 +51,13 @@ export default function MediaCard({
   const showPlaceholder = !media.backdrop_path || imgError;
 
   return (
-    <div onClick={() => onClick(media)} className="movie-card">
+    <div onClick={() => onClick(media)} className="movie-card" tabIndex={0}
+      onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) onClick(media); }}>
       {/* Progress or Type Top Badge */}
       {progressLabel ? (
         <span className="card-progress-badge">{progressLabel}</span>
       ) : (
-        <span className="card-type-badge">{isTv ? 'SERIES' : 'MOVIE'}</span>
+        <span className="card-type-badge">{type}</span>
       )}
 
       {/* Subtle Rating Pill */}
@@ -88,7 +90,7 @@ export default function MediaCard({
           </div>
           <p className="card-placeholder-title">{title}</p>
           <div className="card-placeholder-footer">
-            <span>{matchRating}% Match</span>
+            <span>{type}</span>
             <span>{year}</span>
           </div>
         </div>
@@ -118,9 +120,8 @@ export default function MediaCard({
         <p className="card-hover-title">{title}</p>
 
         <div className="card-hover-meta">
-          <span className="match">{matchRating}% Match</span>
+          <span className="match">{type}</span>
           <span>{year}</span>
-          <span className="card-hd-badge">4K / HD</span>
         </div>
 
         <div className="card-hover-actions">

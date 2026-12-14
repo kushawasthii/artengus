@@ -78,7 +78,7 @@ export default function MediaRow({
             const type = getMediaType(item);
             const progressLabel =
               isHistoryRow && type === 'tv' && item.lastSeason
-                ? `S${item.lastSeason} • E${item.lastEpisode || 1}`
+                ? item.lastAnime ? `Episode ${item.lastAnime.aniEp}` : `S${item.lastSeason} • E${item.lastEpisode || 1}`
                 : isHistoryRow
                 ? 'Resume'
                 : null;

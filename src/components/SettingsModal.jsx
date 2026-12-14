@@ -26,6 +26,9 @@ function playerPreferences(stored) {
 }
 
 export default function SettingsModal({
+  theme,
+  onThemeChange,
+  animePage,
   currentKey,
   onSave,
   onQuickStream,
@@ -141,21 +144,33 @@ export default function SettingsModal({
           </div>
           <div>
             <h2 className="font-heading" style={{ fontSize: '1.2rem', fontWeight: '800', color: '#fff' }}>
-              Artengus Settings &amp; Sync
+              Settings
             </h2>
             <p style={{ fontSize: '0.72rem', color: '#88889a' }}>
-              Playback, catalog and backup preferences
+              Appearance, playback and backups
             </p>
           </div>
         </div>
 
-        {/* Info Box */}
+        <fieldset className="palette-field">
+          <legend>Color theme</legend>
+          <div>
+            {['Crimson', 'Iris', 'Ocean', 'Amber'].map(name => (
+              <button key={name} type="button" data-swatch={name.toLowerCase()}
+                onClick={() => onThemeChange(name.toLowerCase())}
+                aria-pressed={name.toLowerCase() === theme}>
+                <span />{name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {!animePage && <>
         <div className="settings-info-box">
           <Info size={18} />
           <div>
             <p style={{ fontWeight: '700', color: '#fff', fontSize: '0.8rem' }}>How it works</p>
             <p style={{ color: '#a5a5b5', fontSize: '0.75rem', marginTop: '3px' }}>
-              1Embed plays here with redirect protection. Find VidZee, VidLink and VidSrc under External links in the player.
+              These settings apply to movies and TV. Anime has separate players and Sub or Dub controls.
             </p>
           </div>
         </div>
@@ -198,6 +213,7 @@ export default function SettingsModal({
           </div>
         </div>
 
+        </>}
         {/* Cross-Device Watchlist & Progress Sync */}
         <div className="settings-divider" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

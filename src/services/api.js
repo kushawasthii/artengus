@@ -182,7 +182,7 @@ export const api = {
         sort_by: sortBy,
         'vote_count.gte': sortBy === 'vote_average.desc' ? 150 : 20,
       });
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType }));
+      return (data.results || []).map((item) => ({ ...item, media_type: mediaType, animeCatalog: true }));
     } catch (error) {
       console.error(`Error fetching anime ${mediaType}:`, error);
       return [];

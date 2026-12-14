@@ -6,13 +6,13 @@
   --accent-red: #dc2626;
   --accent-red-bright: #ef4444;
   --accent-red-deep: #991b1b;
-  --accent-red-glow: rgba(220, 38, 38, 0.38);
+  --accent-red-glow: rgba(var(--accent-rgb), 0.38);
   --text-primary: #f6f6fa;
   --text-secondary: #b8b8c8;
   --text-muted: #7c7c92;
   --border-light: rgba(255, 255, 255, 0.08);
   --border-bright: rgba(255, 255, 255, 0.2);
-  --card-shadow: 0 20px 44px rgba(0, 0, 0, 0.88), 0 0 28px rgba(220, 38, 38, 0.14);
+  --card-shadow: 0 20px 44px rgba(0, 0, 0, 0.88), 0 0 28px rgba(var(--accent-rgb), 0.14);
   --btn-grey: rgba(255, 255, 255, 0.12);
   --btn-grey-hover: rgba(255, 255, 255, 0.22);
   --transition-smooth: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -28,7 +28,7 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-main);
   background-image:
-    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(153, 27, 27, 0.18), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(var(--accent-rgb), 0.18), transparent 60%),
     radial-gradient(ellipse 60% 40% at 85% 0%, rgba(59, 130, 246, 0.08), transparent 55%);
   background-attachment: fixed;
   color: var(--text-primary);
@@ -119,7 +119,7 @@ a:focus-visible {
 .netflix-input:focus {
   border-color: var(--accent-red);
   background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15);
 }
 
 .netflix-input option {
@@ -196,7 +196,7 @@ a:focus-visible {
   cursor: pointer;
   user-select: none;
   flex-shrink: 0;
-  text-shadow: 0 2px 16px rgba(220, 38, 38, 0.4);
+  text-shadow: 0 2px 16px rgba(var(--accent-rgb), 0.4);
 }
 
 .navbar-logo-mark {
@@ -252,7 +252,7 @@ a:focus-visible {
   left: 0;
   right: 0;
   height: 2.5px;
-  background: linear-gradient(90deg, var(--accent-red), #f87171);
+  background: linear-gradient(90deg, var(--accent-red), var(--accent-red-bright));
   border-radius: 999px;
 }
 
@@ -292,7 +292,7 @@ a:focus-visible {
 .navbar-search input:focus {
   border-color: var(--accent-red);
   background: rgba(14, 14, 20, 0.85);
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15);
 }
 
 .navbar-search input::placeholder {
@@ -500,7 +500,7 @@ a:focus-visible {
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(circle at 75% 30%, rgba(220, 38, 38, 0.28), transparent 55%),
+    radial-gradient(circle at 75% 30%, rgba(var(--accent-rgb), 0.28), transparent 55%),
     linear-gradient(135deg, #161622 0%, #09090d 100%);
 }
 
@@ -519,7 +519,7 @@ a:focus-visible {
   bottom: 12%;
   width: 480px;
   height: 320px;
-  background: radial-gradient(circle, rgba(220, 38, 38, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.22) 0%, transparent 70%);
   filter: blur(45px);
   z-index: 1;
   pointer-events: none;
@@ -955,7 +955,7 @@ a:focus-visible {
 }
 
 .card-progress-badge {
-  background: rgba(220, 38, 38, 0.9);
+  background: rgba(var(--accent-rgb), 0.9);
   color: #fff;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
@@ -1154,7 +1154,7 @@ a:focus-visible {
   width: 100%;
   height: 100%;
   background:
-    radial-gradient(circle at 80% 20%, rgba(220, 38, 38, 0.22), transparent 55%),
+    radial-gradient(circle at 80% 20%, rgba(var(--accent-rgb), 0.22), transparent 55%),
     linear-gradient(135deg, #1b1b26 0%, #0b0b10 100%);
   display: flex;
   flex-direction: column;
@@ -1182,7 +1182,7 @@ a:focus-visible {
   font-weight: 800;
   padding: 2px 5px;
   border-radius: 3px;
-  background: rgba(220, 38, 38, 0.2);
+  background: rgba(var(--accent-rgb), 0.2);
   color: #fca5a5;
 }
 
@@ -1379,7 +1379,7 @@ a:focus-visible {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 75% 25%, rgba(220, 38, 38, 0.3), transparent 55%),
+    radial-gradient(circle at 75% 25%, rgba(var(--accent-rgb), 0.3), transparent 55%),
     linear-gradient(135deg, #1b1b26 0%, #0e0e14 100%);
 }
 
@@ -1528,8 +1528,8 @@ a:focus-visible {
   font-weight: 800;
   letter-spacing: 0.5px;
   color: #fff;
-  background: rgba(220, 38, 38, 0.12);
-  border: 1px solid rgba(220, 38, 38, 0.28);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
 }
 
 .modal-server-badge small {
@@ -1679,7 +1679,7 @@ a:focus-visible {
 }
 
 .episode-row:hover .episode-title {
-  color: #f87171;
+  color: var(--accent-red-bright);
 }
 
 .episode-duration {
@@ -2353,7 +2353,7 @@ a:focus-visible {
 }
 
 .settings-links a {
-  color: #f87171;
+  color: var(--accent-red-bright);
   text-decoration: none;
   display: flex;
   align-items: center;
@@ -2443,8 +2443,8 @@ a:focus-visible {
 }
 
 .tmdb-quick-banner {
-  background: linear-gradient(135deg, rgba(220, 38, 38, 0.14), rgba(17, 17, 23, 0.9));
-  border: 1px solid rgba(220, 38, 38, 0.3);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.14), rgba(17, 17, 23, 0.9));
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
   border-radius: 12px;
   padding: 16px 20px;
   margin-bottom: 24px;
@@ -3049,8 +3049,8 @@ a:focus-visible {
 }
 
 .clips-queue-item.active {
-  background: rgba(220, 38, 38, 0.14);
-  border-color: rgba(220, 38, 38, 0.4);
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.4);
 }
 
 .clips-queue-thumb {
@@ -3241,7 +3241,7 @@ a:focus-visible {
 .external-players > button:first-child { float: right; }
 .external-players h2 { font-size: 1.18rem; }
 .external-players h3 { margin-top: 20px; font-size: 1rem; }
-.player-header .playback-help { background: #40191f; border-color: #863040; color: #ffdee3; }
+.player-header .playback-help { background: rgba(var(--accent-rgb),.16); border-color: rgba(var(--accent-rgb),.38); color: white; }
 .external-players .btn-player-icon { min-height: 36px; }
 .external-players p { margin: 12px 0; color: #c4c4cf; line-height: 1.5; }
 .external-players a {
@@ -3264,20 +3264,3 @@ a:focus-visible {
   .player-header .btn-player-icon { min-height: 36px; }
 }
 
-.anime-picker form, .anime-picker label { display: grid; gap: 8px; min-width: 0; }
-.anime-picker form { gap: 14px; }
-.anime-picker label { color: #e6e6ed; font-size: .79rem; font-weight: 600; }
-.anime-picker small { color: #bcbccb; line-height: 1.5; }
-.anime-picker .netflix-input { min-width: 0; padding: 9px; }
-.anime-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
-.anime-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.anime-options button { flex: 1; padding: 9px 7px; }
-.anime-options [aria-pressed="true"], .btn-player-icon.anime-choose {
-  color: white;
-  background: #a11d32;
-  border-color: #e74961;
-}
-.anime-picker .btn-main-play { justify-content: center; min-height: 42px; }
-.anime-picker .btn-main-play:disabled { opacity: .5; cursor: default; }
-.anime-select { border: 1px solid #444450; padding: 8px; border-radius: 7px; }
-.external-players .anime-choose { margin: 0 8px 8px 0; }

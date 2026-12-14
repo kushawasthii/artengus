@@ -115,7 +115,7 @@ export default function Navbar({
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Title or TMDB ID..."
+              placeholder="Search titles"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search movies, shows, or TMDB ID"

@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Link2, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
 import { api } from '../services/api';
-import AnimePicker from './AnimePicker';
-import { isAnime } from '../services/anime';
 import { EMBED_SERVERS, normalizeServerId, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
 
@@ -17,7 +15,6 @@ export default function DetailsModal({
   apiKey,
 }) {
   const [cast, setCast] = useState([]);
-  const [pickAnime, setPickAnime] = useState(false);
   const [seasons, setSeasons] = useState([]);
   const [copyStatus, setCopyStatus] = useState('Copy link');
   useEffect(() => {
@@ -154,9 +151,6 @@ export default function DetailsModal({
 
   return (
     <div className="modal-overlay title-page">
-      {pickAnime && <AnimePicker media={media} season={selectedSeason} episode={1} episodes={episodes}
-        onClose={() => setPickAnime(false)}
-        onPick={(selection, episode) => onPlay(media, selectedSeason, episode, selection)} />}
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
@@ -212,11 +206,6 @@ export default function DetailsModal({
                     <span>Play</span>
                   </button>
 
-                  {(isAnime(media) || isAnime(details)) && (
-                    <button type="button" className="btn-main-info" onClick={() => setPickAnime(true)}>
-                      Anime players
-                    </button>
-                  )}
                   {trailer && (
                     <button
                       type="button"

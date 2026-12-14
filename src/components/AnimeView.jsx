@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Link2, ListVideo, Play, Plus, RotateCw, Search, Star, X } from 'lucide-react';
+import { animeEntry, animeTitle, airedEpisodes, animeUrl, searchAnime, matchAnime, ANIME_PLAYERS } from '../services/anime';
+import { getMediaType, readStorage, writeStorage } from '../services/storage';
+import { PLAYER_SANDBOX } from '../services/embed';
+import { api } from '../services/api';
+import AnimePicker from './AnimePicker';
+import './anime.css';
+
+function EpisodeGrid({ count, active, onChoose }) {
+  const grid = useRef(null);
+  const [jump, setJump] = useState('');
+  function reveal(ep) {
+    const box = grid.current;
+    const tile = box?.children[ep - 1];
+    if (tile) box.scrollTop = tile.offsetTop - 6;
+  }
+  useEffect(() => {
+    reveal(active);
+  }, [active, count]);
+  return (
+    <section className="episodes-panel">
+      <header><ListVideo size={19} /><h2>Episodes</h2><span>{count.toLocaleString('en-US')}</span></header>
+      {count > 24 && <div className="ep-tools">
+        {count > 100 && <select aria-label="Episode range" value="" onChange={event => {
+          const section = Number(event.target.value);
+          reveal(section * 100 + 1);
+        }}>
+          <option disabled value="">Jump to range</option>
+          {Array.from({ length: Math.ceil(count / 100) }, (_, i) =>
+            <option value={i} key={i}>{i * 100 + 1} – {Math.min(count, (i + 1) * 100)}</option>)}
+        </select>}
+        <form onSubmit={event => { event.preventDefault(); onChoose(Number(jump)); setJump(''); }}>
+          <input required type="number" min="1" max={count} placeholder="Go to episode" aria-label="Go to episode"
+            value={jump} onChange={event => setJump(event.target.value)} />
+          <button aria-label="Play episode number"><ArrowRight size={16} /></button>
+        </form>
+      </div>}
+      <div className="number-grid custom-scrollbar" ref={grid}>
+        {Array.from({ length: count }, (_, i) => i + 1).map(n =>
+          <button key={n} aria-label={'Episode ' + n} aria-current={active === n ? 'true' : undefined}
+            onClick={() => onChoose(n)}>{n}</button>)}
+      </div>
+    </section>
+  );
+}
+
+export default function AnimeView({ media, player, onClose, onPlay, changeAnime, onProgressUpdate, watchlist, onToggleWatchlist, apiKey }) {
+  const movie = getMediaType(media) === 'movie';
+  const title = media.title || media.name || '';
+  const season = player?.season || 1;
+  const current = player?.anime;
+  const playing = Boolean(player);
+  const view = useRef(null);
+  const key = ['artengus_anime', getMediaType(media), media.id, season].join('_');
+  const [saved] = useState(() => readStorage(key, {}) || {});
+  const [chosen, setChosen] = useState(current?.aniId || saved.aniId);
+  const [entry, setEntry] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [picker, setPicker] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [video, setVideo] = useState(null);
+  const [trailer, setTrailer] = useState(false);
+  const [provider, setProvider] = useState(current?.source || ANIME_PLAYERS.find(p => p.id === saved.source)?.id || 'aniflow');
+  const [audio, setAudio] = useState(current?.track || (saved.track === 'dub' ? 'dub' : 'sub'));
+  const source = current?.source || provider;
+  const track = current?.track || audio;
+  const count = airedEpisodes(entry);
+  const film = entry ? entry.format === 'MOVIE' : movie;
+  const number = film ? 1 : current?.aniEp || player?.episode || (chosen === saved.aniId && saved.last) || 1;
+  const active = count && number > count ? 1 : number;
+  const mapped = entry?.id || chosen;
+  const selection = { source, aniId: mapped, aniEp: active, track };
+  const label = animeTitle(entry) || title;
+  const img = media.backdrop_path ? 'https://image.tmdb.org/t/p/w1280' + media.backdrop_path : entry?.bannerImage;
+  const poster = entry?.coverImage?.large || (media.poster_path && 'https://image.tmdb.org/t/p/w342' + media.poster_path);
+  const parts = entry?.relations?.edges.filter(e => ['PREQUEL','SEQUEL'].includes(e.relationType) &&
+    e.node.type === 'ANIME' && !e.node.isAdult && (e.node.format === 'MOVIE') === film) || [];
+
+  useEffect(() => {
+    if (!chosen && !title) return;
+    let live = true;
+    async function load() {
+      setError('');
+      try {
+        let id = chosen;
+        if (!id) {
+          const results = await searchAnime(title);
+          let match = matchAnime(results, media, movie);
+          const native = media.original_title || media.original_name;
+          if (!match && native && native !== title) match = matchAnime(await searchAnime(native), media, movie);
+          if (!match || (season > 1 && !chosen)) {
+            if (live) setError('Choose the matching AniList entry to see its episodes.');
+            return;
+          }
+          id = match.id;
+        }
+        const data = await animeEntry(id);
+        if (live) setEntry(data);
+      } catch {
+        if (live) setError('Could not load the AniList episode list. Retry or choose another match.');
+      }
+    }
+    load();
+    return () => { live = false; };
+  }, [chosen, title, media, movie, season, attempt]);
+
+  useEffect(() => {
+    if (player) return;
+    let live = true;
+    api.getVideos(getMediaType(media), media.id, apiKey).then(items => {
+      if (live) setVideo(items?.[0]);
+    });
+    return () => { live = false; };
+  }, [apiKey, media, player]);
+
+  const select = (next) => {
+    const choice = { ...selection, ...next };
+    if (player) changeAnime(choice);
+    else { setProvider(choice.source); setAudio(choice.track); }
+  };
+  const play = ep => {
+    const choice = { ...selection, aniEp: ep };
+    if (player) {
+      view.current.scrollTop = 0;
+      changeAnime(choice);
+    } else onPlay(media, season, ep, choice);
+  };
+  const chooseEntry = id => {
+    setPicker(false);
+    setTrailer(false);
+    if (entry?.id === id) return;
+    setEntry(null);
+    setChosen(id);
+    setAttempt(n => n + 1);
+    if (player) changeAnime({ source, aniId: id, aniEp: 1, track });
+  };
+
+  useEffect(() => {
+    if (!entry || !count) return;
+    if (playing && (!current || current.aniEp !== active)) {
+      changeAnime({ source, aniId: entry.id, aniEp: active, track });
+      return;
+    }
+    writeStorage(key, { aniId: entry.id, source, track, last: active });
+    if (playing && title && current) onProgressUpdate(media, season, active, current);
+  }, [entry, count, current, active, track, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
+
+  const canPlay = Boolean(count && entry);
+  const frameUrl = current && (canPlay || (!entry && chosen === current.aniId)) ? animeUrl(current) : null;
+
+  return (
+    <div ref={view} className={'anime-view custom-scrollbar' + (player ? ' is-playing' : '')}>
+      {picker && <AnimePicker title={title} activeId={mapped} onPick={chooseEntry} onClose={() => setPicker(false)} />}
+      <div className="anime-art">{img && <img src={img} alt="" />}</div>
+      <div className="anime-layout">
+        <header className="anime-top">
+          <button onClick={onClose} aria-label="Back to browsing"><ArrowLeft size={18}/> Back</button>
+          <span>ARTENGUS <b>/</b> ANIME</span>
+          <button onClick={async () => {
+            try { await navigator.clipboard.writeText(location.href); setCopied(true); }
+            catch { window.prompt('Copy link', location.href); }
+          }}>{copied ? <Check size={15}/> : <Link2 size={15}/>} {copied ? 'Copied' : 'Share'}</button>
+        </header>
+        <div className="anime-content">
+          <div className="anime-main">
+            {player || trailer ? <>
+              <div className="anime-screen">
+                {frameUrl || trailer ? <iframe key={reload} title={label} sandbox={PLAYER_SANDBOX}
+                  src={trailer ? 'https://www.youtube.com/embed/' + video.key + '?autoplay=1' : frameUrl}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+                  referrerPolicy={trailer ? 'strict-origin-when-cross-origin' : 'no-referrer'} />
+                  : <span>{error || (entry ? 'No aired episodes found.' : 'Loading AniList…')}</span>}
+                {trailer && <button aria-label="Close trailer" onClick={() => setTrailer(false)}><X size={18}/></button>}
+              </div>
+              <div className="anime-now">
+                <div><small>{film ? 'Anime film' : 'Episode ' + active + (count ? ' of ' + count : '')}</small><h1>{label}</h1></div>
+                {player && !film && <div className="ep-steps">
+                  <button disabled={!canPlay || active <= 1} aria-label="Previous Episode" onClick={() => play(active - 1)}><ChevronLeft size={18}/></button>
+                  <button disabled={!canPlay || active >= count} aria-label="Next Episode" onClick={() => play(active + 1)}>Next <ChevronRight size={18}/></button>
+                </div>}
+              </div>
+            </> : <div className="anime-intro">
+              {poster && <img src={poster} alt="" />}
+              <div><small>{film ? 'Anime film' : 'Anime series'} · {entry?.startDate?.year || (media.first_air_date || media.release_date || '').slice(0,4)}</small>
+                <h1>{label}</h1>
+                <div className="anime-stats">
+                  {entry?.averageScore && <span><Star size={14} fill="currentColor"/> {entry.averageScore / 10}</span>}
+                  {count > 0 && !film && <span>{count.toLocaleString('en-US')} episodes</span>}
+                  {entry?.duration && <span>{entry.duration} min</span>}
+                  {entry?.status === 'RELEASING' && <span>Ongoing</span>}
+                </div>
+                <p>{entry?.genres?.slice(0,4).join(' · ')}</p>
+              </div>
+            </div>}
+            {!player && <div className="anime-actions">
+              <button className="anime-play" disabled={!canPlay} onClick={() => play(active)}><Play size={16} fill="currentColor"/>
+                {film ? 'Play film' : (active > 1 ? 'Resume E' : 'Play episode ') + active}</button>
+              <button onClick={() => onToggleWatchlist(media)}>{watchlist ? <Check size={17}/> : <Plus size={17}/>} My List</button>
+              {video && <button onClick={() => setTrailer(!trailer)}><Film size={17}/> Trailer</button>}
+            </div>}
+            <section className="anime-controls">
+              <div className="anime-source">
+                {ANIME_PLAYERS.map(p => <button key={p.id} aria-pressed={source === p.id}
+                  onClick={() => select({ source: p.id })}>{p.name}</button>)}
+              </div>
+              <div className="anime-track">
+                {['sub','dub'].map(t => <button key={t} aria-pressed={track === t} onClick={() => select({ track: t })}>{t}</button>)}
+              </div>
+              {player && <button aria-label="Reload player" onClick={() => setReload(n => n + 1)}><RotateCw size={16}/></button>}
+            </section>
+            {source !== 'aniflow' && <p className="anime-note">If this player is unavailable, try AniFlow.</p>}
+            <div className="anime-mapping">
+              {source === 'anikoto' && label && <a href={'https://anikoto.cz/filter?keyword=' + encodeURIComponent(label)}
+                target="_blank" rel="noopener noreferrer">Search Anikoto externally <ExternalLink size={13}/></a>}
+              <button onClick={() => setPicker(true)}><Search size={15}/> {entry ? 'Change match' : 'Find on AniList'}</button>
+              {entry && <a href={'https://anilist.co/anime/' + entry.id} target="_blank" rel="noopener noreferrer">AniList #{entry.id} <ExternalLink size={13}/></a>}
+              {error && <button onClick={() => setAttempt(n => n + 1)}>Retry</button>}
+            </div>
+            {error && <p role="status">{error}</p>}
+            {parts.length > 0 && <div className="anime-parts">{parts.map(({node,relationType}) =>
+              <button key={node.id} onClick={() => chooseEntry(node.id)}>
+                <small>{relationType === 'SEQUEL' ? 'Sequel' : 'Prequel'}</small>{animeTitle(node)}
+              </button>)}</div>}
+            {!player && <p className="anime-synopsis">{media.overview}</p>}
+          </div>
+          {!film && (count ? <EpisodeGrid key={entry.id} count={count} active={active} onChoose={play}/>
+            : <section className="episodes-panel"><h2>Episodes</h2><p>{error || (entry ? 'No aired episodes listed.' : 'Checking AniList…')}</p></section>)}
+        </div>
+      </div>
+    </div>
+  );
+}

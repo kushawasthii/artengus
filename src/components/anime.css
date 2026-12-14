@@ -1,0 +1,118 @@
+.anime-view {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-main);
+  isolation: isolate;
+}
+.anime-art { position: absolute; inset: 0 0 auto; height: min(680px, 82vh); z-index: -1; overflow: hidden; }
+.anime-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; }
+.anime-art::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(7,8,14,.83), rgba(7,8,14,.25) 68%),
+    linear-gradient(0deg,var(--bg-main),rgba(7,8,14,.22) 70%,rgba(7,8,14,.62));
+}
+.is-playing .anime-art { opacity: .23; filter: blur(30px); }
+.anime-layout { width: min(1420px,92%); margin: auto; padding-bottom: 54px; }
+.anime-view button, .anime-view a, .anime-view select, .anime-view input {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 14px; min-height: 39px; color: var(--text-primary); border: 1px solid var(--border-light);
+  background: #ffffff0e; border-radius: 10px; font-size: .83rem; font-weight: 600;
+  transition: background .18s ease, border-color .18s ease; cursor: pointer;
+}
+.anime-view a { text-decoration: none; }
+.anime-view select option { color: white; background: #191923; }
+.anime-view button:hover, .anime-view a:hover { background: #ffffff20; border-color: #ffffff36; }
+.anime-view button:disabled { opacity: .45; cursor: default; }
+.anime-top, .anime-stats, .anime-actions, .anime-controls, .anime-source, .anime-track,
+.anime-mapping, .anime-parts, .ep-tools, .anime-now, .ep-steps, .episodes-panel header {
+  display: flex; align-items: center; gap: 10px;
+}
+.anime-top { padding: 23px 0; justify-content: space-between; font: 800 .74rem Outfit,sans-serif; letter-spacing: .21em; }
+.anime-top b, .anime-view small { color: var(--accent-red-bright); }
+.anime-top b { margin: 0 7px; }
+.anime-top button { background: #0d0e16a6; backdrop-filter: blur(15px); }
+.anime-content { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,31%); align-items: start; gap: clamp(22px,3vw,52px); padding-top: clamp(58px,15vh,180px); }
+.anime-content:has(.anime-main:only-child) { grid-template-columns: minmax(0,940px); justify-content: center; }
+.is-playing .anime-content { padding-top: 12px; gap: 22px; }
+.anime-main { min-width: 0; }
+.anime-intro { display: flex; align-items: flex-end; gap: clamp(18px,2.5vw,34px); }
+.anime-intro img { width: clamp(130px,15vw,205px); aspect-ratio: 2/3; border-radius: 16px; object-fit: cover; box-shadow: 0 15px 42px #0009; border: 1px solid #ffffff26; }
+.anime-view small { font-size: .74rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.anime-view h1 { font-size: clamp(2rem,4.5vw,4.7rem); line-height: 1.02; letter-spacing: -.04em; margin: 13px 0 20px; text-wrap: balance; overflow-wrap: anywhere; }
+.anime-stats { font-size: .88rem; font-weight: 600; flex-wrap: wrap; gap: 7px 17px; }
+.anime-stats span:first-child:has(svg) { display: inline-flex; align-items: center; gap: 5px; color: #ffce60; }
+.anime-view p { color: #c0c2cf; line-height: 1.7; margin: 12px 0 0; font-size: .92rem; }
+.anime-actions { margin: 30px 0 24px; flex-wrap: wrap; }
+.anime-actions button { min-height: 46px; padding: 0 21px; background: #222431c7; }
+.anime-view .anime-play, .anime-view .anime-play:hover { background: var(--accent-red); color: #fff; border: 0; font-weight: 750; box-shadow: 0 6px 18px var(--accent-red-glow); }
+.anime-controls { flex-wrap: wrap; gap: 12px; }
+.anime-source, .anime-track { background: #0d0f18d9; border: 1px solid #ffffff22; border-radius: 13px; gap: 2px; padding: 4px; }
+.anime-controls button { color: #bec0cf; text-transform: capitalize; border: 0; background: transparent; min-height: 36px; }
+.anime-controls button[aria-pressed=true] { background: #303342; color: white; box-shadow: 0 2px 6px #0004; }
+.anime-source button[aria-pressed=true]::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-red-bright); }
+.anime-mapping { gap: 15px; margin: 13px 0; flex-wrap: wrap; }
+.anime-mapping :is(button,a) { border: 0; padding: 0 4px; color: #b7b8ca; background: none; font-size: .78rem; }
+.anime-parts { flex-wrap: wrap; margin: 14px 0; }
+.anime-parts button { padding: 9px 12px; text-align: left; }
+.anime-parts small { font-size:.65rem; }
+.anime-synopsis { max-width: 72ch; }
+.episodes-panel { padding: 22px; border-radius: 19px; border: 1px solid #ffffff1f; background: rgba(16,17,26,.9); backdrop-filter: blur(22px); box-shadow: 0 16px 58px #0003; }
+.episodes-panel header > svg { color: var(--accent-red-bright); }
+.episodes-panel h2 { font-size: 1.26rem; }
+.episodes-panel header > span { margin-left: auto; font-size: .77rem; color: #c6c8d8; font-weight: 650; }
+.ep-tools { margin-top: 16px; }
+.ep-tools form { flex: 1; min-width: 0; display: flex; position: relative; }
+.ep-tools input { width: 100%; padding-right: 34px; cursor: text; }
+.ep-tools input::-webkit-inner-spin-button { appearance: none; }
+.ep-tools form button { position: absolute; right: 0; border: 0; background: transparent; padding: 0 10px; }
+.ep-tools select { padding: 0 8px; min-width: 0; }
+.number-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill,minmax(48px,1fr)); gap: 7px; max-height: min(53vh,540px); overflow-y: auto; margin-top: 15px; padding: 4px; scrollbar-color: #555766 transparent; }
+.number-grid button { font-variant-numeric: tabular-nums; padding: 0; border-radius: 8px; min-height: 40px; background: #ffffff09; color: #dbdcea; }
+.number-grid button[aria-current=true] { background: var(--accent-red); color: #fff; }
+.anime-screen { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16/9; border-radius: 17px; overflow: hidden; background: black; }
+.anime-screen iframe { width: 100%; height: 100%; border: none; position: absolute; inset: 0; }
+.anime-screen button { position: absolute; top: 12px; right: 12px; background: #171721; }
+.anime-now { justify-content: space-between; margin: 19px 0; }
+.anime-now h1 { font-size: clamp(1.3rem,2.2vw,2rem); margin: 6px 0 0; }
+.ep-steps { flex-shrink: 0; }
+.anime-picker { width: min(480px,92vw); }
+.match-search { display: flex; align-items: center; background: #090a11; padding-left: 12px; border-radius: 10px; }
+.match-search input { min-width: 0; flex: 1; background: none; border: none; }
+.match-results { margin-top: 12px; display: grid; gap: 6px; max-height: 50dvh; overflow-y: auto; }
+.match-results button { padding: 9px; justify-content: flex-start; gap: 12px; text-align: left; }
+.match-results img { width: 36px; height: 50px; object-fit: cover; border-radius: 5px; }
+.match-results small { display: block; margin-top: 5px; font-size: .68rem; letter-spacing: .02em; color: #a7abbd; }
+@media(max-width: 920px) {
+  .anime-content, .is-playing .anime-content { grid-template-columns: minmax(0,1fr); padding-top: 15px; gap: 18px; }
+  .anime-intro { padding-top: 9vh; }
+  .anime-view .anime-synopsis { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .number-grid { max-height: 400px; }
+}
+@media(max-width: 600px) {
+  .anime-top { padding: 14px 0; }
+  .anime-top span { font-size: 0; }
+  .anime-top span::after { content: 'ANIME'; font-size: .68rem; letter-spacing: .16em; }
+  .anime-intro { padding-top: 6vh; align-items: center; gap: 15px; }
+  .anime-intro img { width: 28%; border-radius: 10px; }
+  .anime-intro h1 { font-size: clamp(1.45rem,7vw,2.1rem); margin: 6px 0 12px; }
+  .anime-stats,.anime-view p { font-size: .78rem; }
+  .anime-actions { margin: 19px 0 14px; gap: 6px; }
+  .anime-actions button { padding: 0 11px; font-size: .78rem; min-height: 42px; }
+  .anime-controls { gap: 7px; }
+  .anime-controls button { padding: 0 8px; font-size: .74rem; gap: 4px; }
+  .anime-source { flex: 1; }
+  .anime-source button { flex: 1; }
+  .anime-mapping { margin: 5px 0; }
+  .episodes-panel { padding: 15px; }
+  .anime-screen { width: 100vw; margin-left: -4vw; border-radius: 0; }
+  .is-playing .anime-content { padding-top: 0; }
+  .ep-steps button { padding: 0 10px; }
+  .anime-now { margin: 12px 0; }
+}
+@media(orientation:landscape) and (max-height: 500px) {
+  .is-playing .anime-top { padding: 4px 0; }
+  .is-playing .anime-screen { height: calc(100dvh - 53px); }
+}
