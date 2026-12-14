@@ -3225,29 +3225,6 @@ a:focus-visible {
   .title-page .hero-button-row { gap: 8px; }
 }
 
-.source-switch {
-  display: inline-flex;
-  width: fit-content;
-  padding: 3px;
-  gap: 3px;
-  background: #202027;
-  border: 1px solid var(--border-light);
-  border-radius: 10px;
-}
-
-.source-switch button {
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 7px;
-  color: #c8c8d4;
-  background: transparent;
-  font: 700 .78rem 'Inter', sans-serif;
-  cursor: pointer;
-}
-
-.source-switch button:hover { background: #383840; }
-.source-switch button[aria-pressed="true"] { background: #bd1629; color: white; }
-
 .external-players {
   margin: auto;
   width: min(420px, 92vw);
@@ -3281,6 +3258,5 @@ a:focus-visible {
 @media (max-width: 600px) {
   .player-header { max-height: 44dvh; overflow-y: auto; }
   .player-header-right { gap: 6px; }
-  .source-switch button { padding: 9px 10px; }
   .player-header .btn-player-icon { min-height: 36px; }
 }

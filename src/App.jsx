@@ -16,7 +16,7 @@ import {
   MOVIE_GENRES,
   TV_GENRES,
 } from './services/api';
-import { PLAYERS } from './services/embed';
+import { EMBED_SERVERS } from './services/embed';
 import { readStorage, writeStorage, getMediaType, isSameMedia } from './services/storage';
 import {
   Heart,
@@ -450,7 +450,7 @@ export default function App() {
                       Direct Stream TMDB #{numericSearchId}
                     </p>
                     <p className="tmdb-quick-sub">
-                      Use your preferred player or switch during playback.
+                      Use your preferred server or switch during playback.
                     </p>
                   </div>
                 </div>
@@ -1093,15 +1093,15 @@ export default function App() {
               ARTEN<span>G</span>US
             </span>
             <p className="cinema-footer-desc">
-              Switch players without losing your selected episode.
+              Switch servers without losing your selected episode.
             </p>
           </div>
           <div className="cinema-footer-servers">
             <span className="cinema-footer-label">
-              <Server size={12} /> In-app players
+              <Server size={12} /> 1Embed servers
             </span>
             <div className="cinema-footer-badges">
-              {PLAYERS.map((srv) => (
+              {EMBED_SERVERS.map((srv) => (
                 <span key={srv.id} className="cinema-footer-node">
                   <span className="cinema-footer-dot" />
                   {srv.name}

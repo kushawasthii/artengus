@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Link2, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
 import { api } from '../services/api';
-import { PLAYERS, preferredPlayer, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
+import { EMBED_SERVERS, normalizeServerId, AUDIO_LANGUAGES, normalizeAudioCode, PLAYER_SANDBOX } from '../services/embed';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
 
 export default function DetailsModal({
@@ -42,7 +42,6 @@ export default function DetailsModal({
   const [epThumbErrors, setEpThumbErrors] = useState({});
   const [prefs, setPrefs] = useState(() =>
     readStorage('artengus_player_prefs', null) ?? readStorage('vk_player_prefs', {}));
-  const provider = preferredPlayer(prefs);
 
   const title = media.title || media.name || 'Untitled';
   const mediaType = getMediaType(media);
@@ -115,7 +114,7 @@ export default function DetailsModal({
   }, [selectedSeason, media.id, isTv, apiKey]);
 
   const changePrefs = (changes) => {
-    const next = { ...prefs, provider: provider.id, ...changes };
+    const next = { ...prefs, ...changes };
     setPrefs(next);
     writeStorage('artengus_player_prefs', next);
   };
@@ -229,7 +228,7 @@ export default function DetailsModal({
                   </button>
 
                   {/* Pre-Playback Multi-Dub Audio Selector */}
-                  {provider.id === '1embed' && <div className="modal-audio-pill" title="Preferred Audio / Dub">
+                  <div className="modal-audio-pill" title="Preferred Audio / Dub">
                     <Languages size={13} />
                     <select
                       value={normalizeAudioCode(prefs.audio)}
@@ -242,7 +241,7 @@ export default function DetailsModal({
                         </option>
                       ))}
                     </select>
-                  </div>}
+                  </div>
                 </div>
               </div>
             )}
@@ -328,16 +327,15 @@ export default function DetailsModal({
                 <div className="modal-meta-block">
                   <span className="label" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                     <Server size={12} style={{ color: 'var(--accent-red)' }} />
-                    Preferred player
+                    Preferred 1Embed server
                   </span>
-                  <div className="source-switch" role="group" aria-label="Preferred player">
-                    {PLAYERS.map(player => (
-                      <button type="button" key={player.id} aria-pressed={player.id === provider.id}
-                        onClick={() => changePrefs({ provider: player.id })}>
-                        {player.name}
-                      </button>
+                  <select className="netflix-input" aria-label="Preferred 1Embed server"
+                    value={normalizeServerId(prefs.server)}
+                    onChange={event => changePrefs({ server: event.target.value })}>
+                    {EMBED_SERVERS.map(server => (
+                      <option key={server.id} value={server.id}>{server.name} ({server.badge})</option>
                     ))}
-                  </div>
+                  </select>
                 </div>
               </div>
             </div>

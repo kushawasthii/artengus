@@ -12,12 +12,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { DEFAULT_TMDB_API_KEY } from '../services/api';
-import { PLAYERS, preferredPlayer, EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, normalizeServerId } from '../services/embed';
+import { EMBED_SERVERS, AUDIO_LANGUAGES, normalizeAudioCode, normalizeServerId } from '../services/embed';
 import { readStorage, writeStorage } from '../services/storage';
 
 function playerPreferences(stored) {
   return {
-    provider: preferredPlayer(stored).id,
     server: normalizeServerId(stored.server),
     audio: normalizeAudioCode(stored.audio),
     autoplay: stored.autoplay ?? true,
@@ -156,19 +155,12 @@ export default function SettingsModal({
           <div>
             <p style={{ fontWeight: '700', color: '#fff', fontSize: '0.8rem' }}>How it works</p>
             <p style={{ color: '#a5a5b5', fontSize: '0.75rem', marginTop: '3px' }}>
-              Switch players during playback. Artengus remembers your choice on this device.
+              1Embed plays here with redirect protection. Find VidZee, VidLink and VidSrc under External links in the player.
             </p>
           </div>
         </div>
 
-        <div className="settings-input-group">
-          <label htmlFor="default-provider">Default player</label>
-          <select id="default-provider" className="netflix-input" value={playerPrefs.provider}
-            onChange={e => handlePrefChange('provider', e.target.value)}>
-            {PLAYERS.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}
-          </select>
-        </div>
-        {playerPrefs.provider === '1embed' && <div className="settings-prefs-grid">
+        <div className="settings-prefs-grid">
           <div className="settings-input-group" style={{ marginBottom: 0 }}>
             <label htmlFor="default-server-select" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Server size={11} /> Default Server
@@ -204,7 +196,7 @@ export default function SettingsModal({
               ))}
             </select>
           </div>
-        </div>}
+        </div>
 
         {/* Cross-Device Watchlist & Progress Sync */}
         <div className="settings-divider" />

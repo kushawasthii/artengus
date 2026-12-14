@@ -21,8 +21,7 @@ import {
 import { api } from '../services/api';
 import {
   EMBED_SERVERS,
-  PLAYERS,
-  preferredPlayer,
+  vidZeeUrl,
   vidLinkUrl,
   DEFAULT_SERVER,
   AUDIO_LANGUAGES,
@@ -61,7 +60,7 @@ export default function CinemaPlayer({
     return {
       ...DEFAULT_PREFS,
       ...stored,
-      provider: preferredPlayer(stored).id,
+      provider: '1embed',
       server: normalizeServerId(stored.server, DEFAULT_PREFS.server),
       audio: normalizeAudioCode(stored.audio, DEFAULT_PREFS.audio),
       color: sanitizeHexColor(stored.color, DEFAULT_PREFS.color),
@@ -206,12 +205,9 @@ export default function CinemaPlayer({
     activeEpisodeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [isTv, sidebarOpen, episodesLoading, currentEpisode, currentSeason]);
 
-  const provider = preferredPlayer(prefs);
-  const isOneEmbed = provider.id === '1embed';
   const embedUrl = useMemo(
     () =>
       buildEmbedUrl({
-        provider: prefs.provider,
         mediaType,
         tmdbId: media.id,
         season: currentSeason,
@@ -320,25 +316,16 @@ export default function CinemaPlayer({
               <span className="player-live-dot" />
               {isTv
                 ? `S${currentSeason} • E${currentEpisode}${activeEpisodeObj?.name ? ` — ${activeEpisodeObj.name}` : ''}`
-                : isOneEmbed ? `${activeServer.name} • 1Embed` : provider.name}
+                : `${activeServer.name} • 1Embed`}
             </p>
           </div>
         </div>
 
         <div className="player-header-right">
-          <div className="source-switch" role="group" aria-label="Playback provider">
-            {PLAYERS.map(player => (
-              <button key={player.id} type="button" aria-pressed={player.id === prefs.provider}
-                onClick={() => updatePref('provider', player.id)}>
-                {player.name}
-              </button>
-            ))}
-          </div>
           <button type="button" className="btn-player-icon"
             onClick={() => { setIdCopied(false); externalDialog.current.showModal(); }}>
             <ExternalLink size={14} /> External links
           </button>
-          {isOneEmbed && <>
           {/* Server Selector + Quick Failover Cycle */}
           <div className="player-server-group">
             <div className="player-control-pill" title="Preferred Streaming Server (Auto-failover enabled)">
@@ -523,7 +510,6 @@ export default function CinemaPlayer({
             )}
           </div>
 
-          </>}
           {/* Copy Embed Snippet */}
           <button
             type="button"
@@ -567,6 +553,10 @@ export default function CinemaPlayer({
         <h2 id="external-heading">External players</h2>
         <p>{title}{isTv && ` · S${currentSeason} E${currentEpisode}`}</p>
         <p>Each link opens a new tab and stops this player. External sites can show ads or redirect you outside Artengus.</p>
+        <a href={vidZeeUrl({ mediaType, tmdbId: media.id, season: currentSeason, episode: currentEpisode })}
+          target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+          Open on VidZee <ExternalLink size={16} />
+        </a>
         <a href={vidLinkUrl({ mediaType, tmdbId: media.id, season: currentSeason, episode: currentEpisode })}
           target="_blank" rel="noopener noreferrer" onClick={openExternal}>
           Open on VidLink <ExternalLink size={16} />
@@ -589,7 +579,7 @@ export default function CinemaPlayer({
           {externalActive ? (
             <div className="player-return">
               <button type="button" className="btn-main-play" onClick={() => setExternalActive(false)}>
-                <Play size={16} /> Play here with {provider.name}
+                <Play size={16} /> Play here with 1Embed
               </button>
             </div>
           ) : <>
@@ -598,10 +588,10 @@ export default function CinemaPlayer({
               <div className="spinner" style={{ borderTopColor: accentColor }} />
               <div className="player-loading-meta">
                 <span className="player-loading-badge" style={{ borderColor: accentColor }}>
-                  {provider.name}
+                  1Embed
                 </span>
                 <p className="player-loading-text">
-                  {isOneEmbed ? `Connecting to ${activeServer.name}…` : 'Connecting…'}
+                  Connecting to {activeServer.name}…
                 </p>
               </div>
             </div>
