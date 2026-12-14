@@ -14,6 +14,31 @@ export function vidLinkUrl(title) {
   return 'https://vidlink.pro/' + titlePath(title);
 }
 
+// Only link directly to recognized streaming services from TMDB metadata.
+const STREAMING_SITES = new Map([
+  ['paramountplus.com', 'Paramount+'],
+  ['netflix.com', 'Netflix'],
+  ['disneyplus.com', 'Disney+'],
+  ['primevideo.com', 'Prime Video'],
+  ['tv.apple.com', 'Apple TV'],
+  ['hotstar.com', 'JioHotstar'],
+  ['crunchyroll.com', 'Crunchyroll'],
+  ['hulu.com', 'Hulu'],
+]);
+
+export function streamingSite(homepage) {
+  try {
+    const url = new URL(homepage);
+    const name = STREAMING_SITES.get(url.hostname.replace(/^www\./, ''));
+    if (name && url.protocol === 'https:' && !url.username && !url.password && !url.port) {
+      return { name, href: url.href };
+    }
+  } catch {
+    // Many titles have no homepage.
+  }
+  return null;
+}
+
 // Cross-origin players need scripts and their own origin for media playback.
 // Leave popups, parent navigation and external app protocols disabled.
 export const PLAYER_SANDBOX = 'allow-scripts allow-same-origin';
@@ -26,6 +51,7 @@ export const EMBED_SERVERS = [
   { id: 's1', name: 'AZURE', badge: '4K', note: 'Ultra HD stream' },
   { id: 's4', name: 'MUXE', badge: 'HD', note: 'Adaptive multi-audio' },
   { id: 's3', name: 'SPIDER', badge: 'Alt', note: 'Backup mirror' },
+  { id: 's7', name: 'BRAVE', badge: 'Alt', note: 'Backup mirror' },
 ];
 
 export const AUDIO_LANGUAGES = [

@@ -3240,6 +3240,9 @@ a:focus-visible {
 .external-players::backdrop { background: rgb(0 0 0 / 75%); }
 .external-players > button:first-child { float: right; }
 .external-players h2 { font-size: 1.18rem; }
+.external-players h3 { margin-top: 20px; font-size: 1rem; }
+.player-header .playback-help { background: #40191f; border-color: #863040; color: #ffdee3; }
+.external-players .btn-player-icon { min-height: 36px; }
 .external-players p { margin: 12px 0; color: #c4c4cf; line-height: 1.5; }
 .external-players a {
   display: flex;

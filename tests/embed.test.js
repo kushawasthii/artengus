@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEmbedUrl, vidZeeUrl, vidLinkUrl, buildIframeSnippet } from '../src/services/embed.js';
+import { buildEmbedUrl, vidZeeUrl, vidLinkUrl, buildIframeSnippet, streamingSite, getNextServerId } from '../src/services/embed.js';
+
+test('BRAVE is selectable in the server cycle for the same episode', () => {
+  const server = getNextServerId('s3');
+  assert.equal(server, 's7');
+  assert.equal(buildEmbedUrl({ mediaType: 'tv', tmdbId: 255834, server }), 'https://1embed.lol/tv/255834/1/1?server=s7');
+});
+
+test('only recognized HTTPS streaming sites are shown as direct links', () => {
+  assert.equal(streamingSite('https://www.paramountplus.com/shows/garfield/').name, 'Paramount+');
+  for (const value of [null, 'http://netflix.com', 'https://netflix.com.example.org', 'javascript:alert(1)']) {
+    assert.equal(streamingSite(value), null);
+  }
+});
 
 test('old saved VidZee preferences cannot load a restricted external player in the iframe', () => {
   const url = buildEmbedUrl({ provider: 'vidzee', mediaType: 'movie', tmdbId: 550 });

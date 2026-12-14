@@ -22,6 +22,7 @@ import { api } from '../services/api';
 import {
   EMBED_SERVERS,
   vidZeeUrl,
+  streamingSite,
   vidLinkUrl,
   DEFAULT_SERVER,
   AUDIO_LANGUAGES,
@@ -80,6 +81,7 @@ export default function CinemaPlayer({
   const [externalActive, setExternalActive] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
   const externalDialog = useRef(null);
+  const [officialSite, setOfficialSite] = useState(() => streamingSite(media.homepage));
   const [reloadNonce, setReloadNonce] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showColorMenu, setShowColorMenu] = useState(false);
@@ -236,6 +238,22 @@ export default function CinemaPlayer({
     setExternalActive(true);
   };
 
+  const showAlternatives = () => {
+    setIdCopied(false);
+    externalDialog.current.showModal();
+    if (!officialSite) {
+      api.getDetails(mediaType, media.id, apiKey).then(details => {
+        setOfficialSite(streamingSite(details?.homepage));
+      });
+    }
+  };
+
+  const retryPlayback = () => {
+    externalDialog.current.close();
+    setExternalActive(false);
+    setReloadNonce(n => n + 1);
+  };
+
   const currentSeasonIndex = seasons.findIndex((s) => s.season_number === currentSeason);
   const currentEpIndex = episodes.findIndex((ep) => ep.episode_number === currentEpisode);
   const hasPrevSeason = isTv && currentSeasonIndex > 0;
@@ -322,9 +340,9 @@ export default function CinemaPlayer({
         </div>
 
         <div className="player-header-right">
-          <button type="button" className="btn-player-icon"
-            onClick={() => { setIdCopied(false); externalDialog.current.showModal(); }}>
-            <ExternalLink size={14} /> External links
+          <button type="button" className="btn-player-icon playback-help" aria-haspopup="dialog"
+            onClick={showAlternatives}>
+            <ExternalLink size={14} /> Servers unavailable?
           </button>
           {/* Server Selector + Quick Failover Cycle */}
           <div className="player-server-group">
@@ -524,7 +542,7 @@ export default function CinemaPlayer({
           {/* Reload Stream */}
           <button
             type="button"
-            onClick={() => { setExternalActive(false); setReloadNonce((n) => n + 1); }}
+            onClick={retryPlayback}
             className="btn-player-icon"
             title="Reload Stream"
             aria-label="Reload Stream"
@@ -550,9 +568,23 @@ export default function CinemaPlayer({
       <dialog className="external-players" ref={externalDialog} aria-labelledby="external-heading">
         <button className="btn-player-icon" type="button" aria-label="Close external links"
           onClick={() => externalDialog.current.close()}><X size={18} /></button>
-        <h2 id="external-heading">External players</h2>
+        <h2 id="external-heading">Playback options</h2>
         <p>{title}{isTv && ` · S${currentSeason} E${currentEpisode}`}</p>
-        <p>Each link opens a new tab and stops this player. External sites can show ads or redirect you outside Artengus.</p>
+        <p>If all servers failed, this {isTv ? 'episode' : 'movie'} may be missing from 1Embed. Try again later or check another service.</p>
+        <button type="button" className="btn-player-icon" onClick={retryPlayback}>
+          <RotateCw size={14} /> Retry 1Embed
+        </button>
+        <h3>External links</h3>
+        <p>Opening a link stops this player. New tabs can show ads or redirect you. Availability varies by region.</p>
+        {officialSite && (
+          <a href={officialSite.href} target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+            View on {officialSite.name} <ExternalLink size={16} />
+          </a>
+        )}
+        <a href={`https://www.themoviedb.org/${mediaType}/${media.id}/watch`}
+          target="_blank" rel="noopener noreferrer" onClick={openExternal}>
+          Where to watch on TMDB <ExternalLink size={16} />
+        </a>
         <a href={vidZeeUrl({ mediaType, tmdbId: media.id, season: currentSeason, episode: currentEpisode })}
           target="_blank" rel="noopener noreferrer" onClick={openExternal}>
           Open on VidZee <ExternalLink size={16} />
