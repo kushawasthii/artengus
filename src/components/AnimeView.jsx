@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { preconnect } from 'react-dom';
 import { anikotoLink } from '../services/anime';
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Link2, ListVideo, Play, Plus, RotateCw, Search, Star, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Captions, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Link2, ListVideo, Mic, Play, Plus, RotateCw, Search, Star, X } from 'lucide-react';
 import { animeEntry, animeTitle, airedEpisodes, animeUrl, searchAnime, matchAnime, ANIME_PLAYERS } from '../services/anime';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
 import { PLAYER_SANDBOX } from '../services/embed';
@@ -9,39 +9,51 @@ import { api } from '../services/api';
 import AnimePicker from './AnimePicker';
 import './anime.css';
 
-function EpisodeGrid({ count, active, onChoose }) {
+const pageOf = episode => Math.floor((episode - 1) / 100);
+const padded = n => String(n).padStart(3, '0');
+
+function EpisodeGrid({ count, active, ongoing, filter, onFilter, onChoose }) {
   const grid = useRef(null);
   const [jump, setJump] = useState('');
-  function reveal(ep) {
-    const box = grid.current;
-    const tile = box?.children[ep - 1];
-    if (tile) box.scrollTop = tile.offsetTop - 6;
-  }
+  const [page, setPage] = useState(pageOf(active));
+  const first = page === -1 ? 1 : page * 100 + 1;
+  const last = page === -1 ? count : Math.min(count, first + 99);
   useEffect(() => {
-    reveal(active);
-  }, [active, count]);
+    setPage(previous => previous === -1 ? -1 : pageOf(active));
+  }, [active]);
+  useLayoutEffect(() => {
+    const box = grid.current;
+    const tile = box.children[active - first];
+    box.scrollTop = tile ? Math.max(0, tile.offsetTop - box.clientHeight / 2) : 0;
+  }, [active, first, last]);
+  function choose(n) {
+    if (page !== -1) setPage(pageOf(n));
+    onChoose(n);
+  }
   return (
     <section className="episodes-panel">
-      <header><ListVideo size={19} /><h2>Episodes</h2><span>{count.toLocaleString('en-US')}</span></header>
-      {count > 24 && <div className="ep-tools">
-        {count > 100 && <select aria-label="Episode range" value="" onChange={event => {
-          const section = Number(event.target.value);
-          reveal(section * 100 + 1);
-        }}>
-          <option disabled value="">Jump to range</option>
+      <header><ListVideo size={19} /><h2>Episodes</h2><span>{ongoing && 'Ongoing · '}{count.toLocaleString('en-US')}</span></header>
+      <div className="ep-tools">
+        <select aria-label="Audio options" value={filter} onChange={event => onFilter(event.target.value)}>
+          <option value="both">Sub &amp; Dub</option>
+          <option value="sub">Sub</option>
+          <option value="dub">Dub</option>
+        </select>
+        <select aria-label="Episode range" value={page} onChange={event => setPage(Number(event.target.value))}>
           {Array.from({ length: Math.ceil(count / 100) }, (_, i) =>
-            <option value={i} key={i}>{i * 100 + 1} – {Math.min(count, (i + 1) * 100)}</option>)}
-        </select>}
-        <form onSubmit={event => { event.preventDefault(); onChoose(Number(jump)); setJump(''); }}>
-          <input required type="number" min="1" max={count} placeholder="Go to episode" aria-label="Go to episode"
+            <option value={i} key={i}>{padded(i * 100 + 1)}–{padded(Math.min(count, (i + 1) * 100))}</option>)}
+          {(count > 100 || ongoing) && <option value="-1">{ongoing ? '001–Ongoing' : 'All episodes'}</option>}
+        </select>
+        <form onSubmit={event => { event.preventDefault(); choose(Number(jump)); setJump(''); }}>
+          <input required type="number" inputMode="numeric" min="1" max={count} placeholder="Find #" aria-label="Go to episode"
             value={jump} onChange={event => setJump(event.target.value)} />
           <button aria-label="Play episode number"><ArrowRight size={16} /></button>
         </form>
-      </div>}
+      </div>
       <div className="number-grid custom-scrollbar" ref={grid}>
-        {Array.from({ length: count }, (_, i) => i + 1).map(n =>
+        {Array.from({ length: last - first + 1 }, (_, i) => first + i).map(n =>
           <button key={n} aria-label={'Episode ' + n} aria-current={active === n ? 'true' : undefined}
-            onClick={() => onChoose(n)}>{n}</button>)}
+            onClick={() => choose(n)}>{n}</button>)}
       </div>
     </section>
   );
@@ -73,6 +85,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   const host = ANIME_PLAYERS.find(p => p.id === source).origin;
   preconnect(host);
   const track = current?.track || audio;
+  const [filter, setFilter] = useState(() => saved.filter === track ? track : 'both');
   const count = airedEpisodes(entry);
   const film = entry ? entry.format === 'MOVIE' : movie;
   const number = film ? 1 : current?.aniEp || player?.episode || (chosen === saved.aniId && saved.last) || 1;
@@ -157,9 +170,9 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
       changeAnime({ source, aniId: entry.id, aniEp: active, track });
       return;
     }
-    writeStorage(key, { aniId: entry.id, source, track, last: active });
+    writeStorage(key, { aniId: entry.id, source, track, filter, last: active });
     if (playing && title && current) onProgressUpdate(media, season, active, current);
-  }, [entry, chosen, count, current, active, track, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
+  }, [entry, chosen, count, current, active, track, filter, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
 
   const canPlay = Boolean(count && entry);
   const frameUrl = current && (canPlay || (!entry && chosen === current.aniId)) ? animeUrl(current) : null;
@@ -238,13 +251,17 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
               <button onClick={() => onToggleWatchlist(media)}>{watchlist ? <Check size={17}/> : <Plus size={17}/>} My List</button>
               {video && <button onClick={() => setTrailer(!trailer)}><Film size={17}/> Trailer</button>}
             </div>}
-            <section className="anime-controls">
-              <div className="anime-source">
-                {ANIME_PLAYERS.map(p => <button key={p.id} aria-pressed={source === p.id}
-                  onClick={() => select({ source: p.id })}>{p.name}</button>)}
-              </div>
-              <div className="anime-track">
-                {['sub','dub'].map(t => <button key={t} aria-pressed={track === t} onClick={() => select({ track: t })}>{t}</button>)}
+            <section className="anime-controls" aria-label="Audio and servers">
+              <div className="anime-servers">
+                {['sub','dub'].filter(t => film || filter === 'both' || filter === t).map(t =>
+                  <div className="anime-source" key={t}>
+                    <span>{t === 'sub' ? <Captions size={16}/> : <Mic size={16}/>}{t}</span>
+                    {ANIME_PLAYERS.map(p => <button key={p.id} aria-label={p.name + ' ' + t}
+                      aria-pressed={source === p.id && track === t}
+                      onClick={() => select({ source: p.id, track: t })}>
+                      <Play size={12} fill="currentColor"/>{p.name}
+                    </button>)}
+                  </div>)}
               </div>
               {player && <button aria-label="Reload player" onClick={() => setReload(n => n + 1)}><RotateCw size={16}/></button>}
             </section>
@@ -267,7 +284,11 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
               </button>)}</div>}
             {!player && <p className="anime-synopsis">{media.overview}</p>}
           </div>
-          {!film && (count ? <EpisodeGrid key={entry.id} count={count} active={active} onChoose={play}/>
+          {!film && (count ? <EpisodeGrid key={entry.id} count={count} active={active} onChoose={play}
+            ongoing={entry.status === 'RELEASING'} filter={filter} onFilter={value => {
+              setFilter(value);
+              if (value !== 'both') select({ track: value });
+            }}/>
             : <section className="episodes-panel"><h2>Episodes</h2><p>{error || (entry ? 'No aired episodes listed.' : 'Checking AniList…')}</p></section>)}
         </div>
       </div>
