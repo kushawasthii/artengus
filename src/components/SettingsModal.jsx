@@ -1,4 +1,3 @@
-import {load} from '../services/library';
 import {AppearanceControls} from '../Appearance';
 import React, { useState } from 'react';
 import {
@@ -89,7 +88,7 @@ export default function SettingsModal({
     const payload = JSON.stringify({
       watchlist,
       history,
-      positions:load('positions'),prefs: playerPrefs,
+      prefs: playerPrefs,
     });
     const encoded = btoa(unescape(encodeURIComponent(payload)));
     try {

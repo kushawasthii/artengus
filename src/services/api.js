@@ -149,9 +149,6 @@ export const starterCatalog = {
 };
 
 export const api = {
-  async explore(endpoint, params, key) {
-    return fetchFromApi('/'+endpoint,resolveApiKey(key),params);
-  },
   async artwork(type,id,key) {
     try {
       const data=await fetchFromApi('/'+type+'/'+id+'/images',resolveApiKey(key),{'include_image_language':'en,null'});

@@ -1,5 +1,3 @@
-import NativePlayer from './NativePlayer';
-import {Recap} from './TitleTools';
 import React, { useState, useEffect, useMemo, useRef, useEffectEvent } from 'react';
 import {
   Play,
@@ -79,14 +77,6 @@ export default function CinemaPlayer({
   const [episodes, setEpisodes] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
-  const [theater,dim]=useState(false),[files,local]=useState([]),[sleep,timer]=useState(0);
-  const exit=useEffectEvent(onClose);
-  const attempts=useRef(0);
-  useEffect(()=>{
-    if(!sleep)return;
-    const id=setTimeout(()=>exit(),sleep*60000);
-    return ()=>clearTimeout(id);
-  },[sleep]);
   const [iframeLoading, setIframeLoading] = useState(true);
   const [externalActive, setExternalActive] = useState(false);
   const playerName = '1Embed';
@@ -302,15 +292,6 @@ export default function CinemaPlayer({
     updatePref('server', getNextServerId(prefs.server));
   };
 
-  const failover=useEffectEvent(()=>{
-    if(attempts.current<EMBED_SERVERS.length-1){attempts.current++;handleCycleServer()}
-    else setIframeLoading(false);
-  });
-  useEffect(()=>{
-    if(!iframeLoading||files.length||externalActive)return;
-    const timeout=setTimeout(()=>failover(),18000);
-    return ()=>clearTimeout(timeout);
-  },[iframeLoading,embedUrl,externalActive,files]);
   const handleHexInputChange = (e) => {
     const raw = e.target.value;
     setHexDraft(raw);
@@ -335,7 +316,7 @@ export default function CinemaPlayer({
 
   return (
     <div
-      className={"player-overlay animate-fade-in"+(theater?" theater":"")}
+      className="player-overlay animate-fade-in"
       style={{ '--player-accent': accentColor }}
     >
       {/* Player Header Control Bar */}
@@ -585,14 +566,6 @@ export default function CinemaPlayer({
         </div>
       </header>
 
-      <div className="tools transport">
-        <button aria-pressed={theater} onClick={()=>dim(!theater)}>{theater?'Exit theater':'Theater'}</button>
-        <select aria-label="Sleep timer" value={sleep} onChange={e=>timer(+e.target.value)}>
-          <option value="0">Sleep timer off</option>{[15,30,45,60,90,120].map(n=><option key={n} value={n}>{n} min</option>)}
-        </select>
-        {files.length?<button onClick={()=>{local([]);setIframeLoading(true)}}>Return to stream</button>:<label>Play local files<input type="file" accept="video/*" multiple onChange={e=>local([...e.target.files])}/></label>}
-        {isTv&&<Recap episodes={episodes} current={currentEpisode}/>}
-      </div>
       <dialog className="external-players" ref={externalDialog} aria-labelledby="external-heading">
         <button className="btn-player-icon" type="button" aria-label="Close external links"
           onClick={() => externalDialog.current.close()}><X size={18} /></button>
@@ -636,7 +609,7 @@ export default function CinemaPlayer({
       {/* Main Body (Iframe + Sidebar) */}
       <div className="player-body">
         <div className="player-iframe-container">
-          {files.length?<NativePlayer files={files} positionKey={mediaType+"/"+media.id+"/"+currentSeason+"/"+currentEpisode} autonext={prefs.autonext} onAdvance={()=>{if(hasNextEpisode)handleNextEpisode()}}/>:externalActive ? (
+          {externalActive ? (
             <div className="player-return">
               <button type="button" className="btn-main-play" onClick={() => setExternalActive(false)}>
                 <Play size={16} /> Play here with {playerName}
@@ -670,12 +643,12 @@ export default function CinemaPlayer({
             allowFullScreen
             referrerPolicy="no-referrer"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            onError={()=>failover()} onLoad={() => setIframeLoading(false)}
+            onLoad={() => setIframeLoading(false)}
           />
           </>}
 
           {/* Quick TV navigation controls below player */}
-          {isTv && !files.length && (
+          {isTv && (
             <div className="player-tv-controls">
               <button
                 type="button"
@@ -705,7 +678,7 @@ export default function CinemaPlayer({
         </div>
 
         {/* TV Series Episode Selection Sidebar */}
-        {isTv && sidebarOpen && !files.length && (
+        {isTv && sidebarOpen && (
           <aside className="player-sidebar">
             <div className="player-sidebar-header">
               <span className="player-sidebar-title">

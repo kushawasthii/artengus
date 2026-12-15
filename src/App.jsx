@@ -1,8 +1,3 @@
-import Studio from './components/Studio';
-import {profile,checkRadar,privateMode,load,save,record,localDay} from './services/library';
-import {Collections} from './components/Explore';
-import AnimeCalendar from './components/AnimeCalendar';
-import './cinema.css';
 import Discovery from './components/Discovery';
 import { useNavigation } from './services/navigation';
 import { ANIME_PLAYERS, isAnime } from './services/anime';
@@ -57,8 +52,6 @@ const SEARCH_FILTERS = [
 ];
 
 export default function App() {
-  const [studio,showStudio]=useState(false);
-  useEffect(()=>{checkRadar()},[]);
   const [theme, setTheme] = useState(() => readStorage('artengus_theme', 'midnight'));
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -86,10 +79,10 @@ export default function App() {
     () => localStorage.getItem('tmdb_api_key') || DEFAULT_TMDB_API_KEY
   );
   const [watchlist, setWatchlist] = useState(
-    () => load('artengus_watchlist',null) ?? (profile==='main'?readStorage('vidking_watchlist',[]):[])
+    () => readStorage('artengus_watchlist', null) ?? readStorage('vidking_watchlist', [])
   );
   const [history, setHistory] = useState(
-    () => load('artengus_watch_history',null) ?? (profile==='main'?readStorage('vk_watch_history',[]):[])
+    () => readStorage('artengus_watch_history', null) ?? readStorage('vk_watch_history', [])
   );
 
   const {
@@ -140,11 +133,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    save('artengus_watchlist', watchlist);
+    writeStorage('artengus_watchlist', watchlist);
   }, [watchlist]);
 
   useEffect(() => {
-    save('artengus_watch_history', history);
+    writeStorage('artengus_watch_history', history);
   }, [history]);
 
   // Render each row as it arrives. A slow connection gets local titles while
@@ -332,17 +325,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activePlayer, selectedMedia, settingsOpen, searchQuery, pending, close, setSearchQuery]);
 
-  const playing=Boolean(activePlayer);
-  useEffect(()=>{
-    if(!playing||privateMode())return;
-    const id=setInterval(()=>{
-      if(document.hidden)return;
-      const day=localDay(new Date()),time=load('minutes');
-      save('minutes',{...time,[day]:(time[day]||0)+15});
-    },15000);
-    return ()=>clearInterval(id);
-  },[playing]);
-  const hasOverlay = Boolean(studio||activePlayer || selectedMedia || settingsOpen || pending);
+  const hasOverlay = Boolean(activePlayer || selectedMedia || settingsOpen || pending);
   useEffect(() => {
     document.body.style.overflow = hasOverlay ? 'hidden' : '';
     return () => {
@@ -374,8 +357,6 @@ export default function App() {
   }, []);
 
   const handleProgressUpdate = useCallback((media, season = 1, episode = 1, anime = null) => {
-    if(privateMode())return;
-    record(media,season,anime?.aniEp||episode);
     setHistory((prev) => {
       const mediaType = getMediaType(media);
       const filtered = prev.filter((item) => !isSameMedia(item, media));
@@ -402,7 +383,6 @@ export default function App() {
     if (Array.isArray(data?.history)) {
       setHistory(data.history);
     }
-    if(data?.positions)save('positions',data.positions);
     if (data?.prefs && typeof data.prefs === 'object') {
       writeStorage('artengus_player_prefs', data.prefs);
     }
@@ -439,8 +419,7 @@ export default function App() {
         <button onClick={()=>{handleToggleWatchlist(notice);notify(null)}}>Undo</button>
       </aside>}
       {!deferCatalog && <div inert={hasOverlay} style={{ display: 'contents' }}>
-
-      <Navbar onStudio={()=>showStudio(true)}
+      <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         searchQuery={searchQuery}
@@ -680,7 +659,7 @@ export default function App() {
                         />
                       )}
 
-                      <Discovery apiKey={apiKey}
+                      <Discovery
                         catalog={catalog}
                         history={history}
                         watchlist={watchlist}
@@ -727,7 +706,6 @@ export default function App() {
                         />
                       )}
 
-                      <Collections catalog={catalog} history={history} apiKey={apiKey} onMediaClick={setSelectedMedia} onPlayClick={handlePlayMedia} watchlist={watchlist} onToggleWatchlist={handleToggleWatchlist}/>
                       <MediaRow
                         title="Action & Adventure Thrillers"
                         items={actionMovies}
@@ -1003,7 +981,6 @@ export default function App() {
                   </div>
                 </div>
 
-                <AnimeCalendar/>
                 {animeFilter === 'all' ? (
                   <div className="browse-rows">
                     <TopTenRow
@@ -1172,7 +1149,6 @@ export default function App() {
       </footer>
       </div>}
 
-      {studio&&<Studio close={()=>showStudio(false)} catalog={catalog} watchlist={watchlist} onToggleWatchlist={handleToggleWatchlist} onOpen={setSelectedMedia} apiKey={apiKey}/>}
       {/* SETTINGS MODAL */}
       {settingsOpen && (
         <SettingsModal
@@ -1207,7 +1183,7 @@ export default function App() {
         />
       )}
       {selectedMedia && !animeMode && (
-        <DetailsModal onOpen={setSelectedMedia}
+        <DetailsModal
           key={getMediaType(selectedMedia) + selectedMedia.id}
           selectedSeason={season}
           setSelectedSeason={value => update({ season: value }, true)}

@@ -1,4 +1,3 @@
-import {Finder} from './Explore';
 import { useMemo, useState } from 'react';
 import { Shuffle, Sparkles, ChevronDown, Star, Plus, Check } from 'lucide-react';
 import { discover, moods, related, surprise, titleKey } from '../services/discovery';
@@ -8,7 +7,7 @@ import './discovery.css';
 
 const initial = { mood: 'Any mood', type: 'all', rating: 0, hideSeen: false, list: false };
 
-export default function Discovery({ apiKey,catalog, history, ...actions }) {
+export default function Discovery({ catalog, history, ...actions }) {
   const { watchlist, onToggleWatchlist, onMediaClick } = actions;
   const [open, toggle] = useState(false);
   const [filters, set] = useState(initial);
@@ -36,7 +35,6 @@ export default function Discovery({ apiKey,catalog, history, ...actions }) {
   return (
     <>
       <section className="discover" aria-label="Movie night">
-        <Finder items={all} apiKey={apiKey} {...actions}/>
         <div className="discover-bar">
           <button aria-expanded={open} aria-controls="discovery-filters" onClick={() => toggle(!open)}>
             <Sparkles size={17} /> Find your mood <ChevronDown size={15} />
