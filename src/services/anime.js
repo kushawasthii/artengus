@@ -1,7 +1,6 @@
 export const ANIME_PLAYERS = [
-  { id: 'aniflow', name: 'AniFlow' },
-  { id: 'anikoto', name: 'Anikoto' },
-  { id: 'vidplus', name: 'VidPlus' },
+  { id: 'aniembed', name: 'AniEmbed', origin: 'https://aniembed.se' },
+  { id: 'xxiku', name: 'XXIKU', origin: 'https://player.xxiku.com' },
 ];
 
 export function isAnime(media) {
@@ -12,6 +11,8 @@ export function isAnime(media) {
 const valid = value => /^[1-9]\d{0,8}$/.test(String(value));
 
 export function animeSelection(source, aniId, aniEp, track) {
+  // Preserve bookmarks and Continue Watching entries from retired players.
+  if (['aniflow', 'anikoto', 'vidplus'].includes(source)) source = ANIME_PLAYERS[0].id;
   if (!ANIME_PLAYERS.some(p => p.id === source) || !valid(aniId) || !valid(aniEp)) return null;
   return { source, aniId: Number(aniId), aniEp: Number(aniEp), track: track === 'dub' ? 'dub' : 'sub' };
 }
@@ -32,11 +33,18 @@ export function animeUrl({ source, aniId, aniEp, track }) {
   const selection = animeSelection(source, aniId, aniEp, track);
   if (!selection) throw new Error('Invalid anime selection');
   const path = selection.aniId + '/' + selection.aniEp;
-  switch (source) {
-    case 'aniflow': return 'https://api.aniflow.cc/embed/ani/' + path + '/' + selection.track;
-    case 'anikoto': return 'https://megaplay.buzz/stream/ani/' + path + '/' + selection.track;
-    case 'vidplus': return 'https://player.vidplus.to/embed/anime/' + path + '?dub=' + (track === 'dub');
+  const { origin } = ANIME_PLAYERS.find(p => p.id === selection.source);
+  switch (selection.source) {
+    case 'aniembed': return origin + '/e/' + path + '?lang=' + selection.track + '&autoplay=1';
+    case 'xxiku': return origin + '/embed/anime/' + path + '/' + selection.track + '?auto=1';
   }
+}
+
+export function anikotoLink(id, episode, title) {
+  if (Number(id) === 212888 && valid(episode)) {
+    return 'https://anikoto.cz/watch/overgeared-a487c/ep-' + episode;
+  }
+  return 'https://anikoto.cz/filter?keyword=' + encodeURIComponent(title);
 }
 
 const fields = `id title { english romaji native } format episodes status startDate { year }

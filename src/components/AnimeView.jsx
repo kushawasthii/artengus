@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { preconnect } from 'react-dom';
+import { anikotoLink } from '../services/anime';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ExternalLink, Film, Link2, ListVideo, Play, Plus, RotateCw, Search, Star, X } from 'lucide-react';
 import { animeEntry, animeTitle, airedEpisodes, animeUrl, searchAnime, matchAnime, ANIME_PLAYERS } from '../services/anime';
 import { getMediaType, readStorage, writeStorage } from '../services/storage';
@@ -61,13 +63,15 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   const [picker, setPicker] = useState(false);
   const [copied, setCopied] = useState(false);
   const [reload, setReload] = useState(0);
-  const loadingTimer = useRef(null);
+  const frame = useRef(null);
   const [slow, setSlow] = useState(false);
   const [video, setVideo] = useState(null);
   const [trailer, setTrailer] = useState(false);
-  const [provider, setProvider] = useState(current?.source || ANIME_PLAYERS.find(p => p.id === saved.source)?.id || 'aniflow');
+  const [provider, setProvider] = useState(current?.source || ANIME_PLAYERS.find(p => p.id === saved.source)?.id || ANIME_PLAYERS[0].id);
   const [audio, setAudio] = useState(current?.track || (saved.track === 'dub' ? 'dub' : 'sub'));
   const source = current?.source || provider;
+  const host = ANIME_PLAYERS.find(p => p.id === source).origin;
+  preconnect(host);
   const track = current?.track || audio;
   const count = airedEpisodes(entry);
   const film = entry ? entry.format === 'MOVIE' : movie;
@@ -98,6 +102,9 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
             return;
           }
           id = match.id;
+          // The search result already identifies the episode range for most shows.
+          // Don't wait for artwork, relations or the complete schedule to play.
+          if (live && airedEpisodes(match)) setEntry(match);
         }
         const data = await animeEntry(id);
         if (live) setEntry(data);
@@ -141,6 +148,10 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   };
 
   useEffect(() => {
+    if (playing && !current && chosen && !entry) {
+      changeAnime({ source, aniId: chosen, aniEp: active, track });
+      return;
+    }
     if (!entry || !count) return;
     if (playing && (!current || current.aniEp !== active)) {
       changeAnime({ source, aniId: entry.id, aniEp: active, track });
@@ -148,7 +159,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
     }
     writeStorage(key, { aniId: entry.id, source, track, last: active });
     if (playing && title && current) onProgressUpdate(media, season, active, current);
-  }, [entry, count, current, active, track, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
+  }, [entry, chosen, count, current, active, track, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
 
   const canPlay = Boolean(count && entry);
   const frameUrl = current && (canPlay || (!entry && chosen === current.aniId)) ? animeUrl(current) : null;
@@ -156,9 +167,25 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   useLayoutEffect(() => {
     setSlow(false);
     if (!frameUrl) return;
-    loadingTimer.current = setTimeout(() => setSlow(true), 10000);
-    return () => clearTimeout(loadingTimer.current);
-  }, [frameUrl, frameKey]);
+    const timer = setTimeout(() => setSlow(true), 8000);
+    function status(event) {
+      if (event.source !== frame.current?.contentWindow || event.origin !== host) return;
+      const msg = event.data;
+      if (source === 'aniembed' && msg?.source === 'aniembed' && msg.type === 'event') {
+        if (!['ready', 'playing', 'error'].includes(msg.name)) return;
+        clearTimeout(timer);
+        setSlow(msg.name === 'error');
+      } else if (source === 'xxiku' && msg?.source === 'embed-api' && msg.type === 'ready') {
+        clearTimeout(timer);
+        setSlow(msg.online === 0);
+      }
+    }
+    window.addEventListener('message', status);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('message', status);
+    };
+  }, [frameUrl, frameKey, host, source]);
 
   return (
     <div ref={view} className={'anime-view custom-scrollbar' + (player ? ' is-playing' : '')}>
@@ -178,7 +205,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
             {player || trailer ? <>
               <div className="anime-screen">
                 {frameUrl || trailer ? <iframe key={frameKey} title={label} sandbox={PLAYER_SANDBOX}
-                  onLoad={() => { clearTimeout(loadingTimer.current); setSlow(false); }}
+                  ref={frame}
                   src={trailer ? 'https://www.youtube.com/embed/' + video.key + '?autoplay=1' : frameUrl}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
                   referrerPolicy={trailer ? 'strict-origin-when-cross-origin' : 'no-referrer'} />
@@ -221,12 +248,14 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
               </div>
               {player && <button aria-label="Reload player" onClick={() => setReload(n => n + 1)}><RotateCw size={16}/></button>}
             </section>
-            {player && <p className="anime-note" role="status">{slow
-              ? 'Still loading. Try another player above or reload. Your episode and audio selection will stay the same.'
-              : 'No video? Switch players above to try the same episode.'}</p>}
+            {player && slow && <div className="anime-retry" role="status">
+              <span>Video hasn’t started?</span>
+              {ANIME_PLAYERS.filter(p => p.id !== source).map(p =>
+                <button key={p.id} onClick={() => select({ source: p.id })}>Try {p.name}</button>)}
+            </div>}
             <div className="anime-mapping">
-              {source === 'anikoto' && label && <a href={'https://anikoto.cz/filter?keyword=' + encodeURIComponent(label)}
-                target="_blank" rel="noopener noreferrer">Search Anikoto externally <ExternalLink size={13}/></a>}
+              {label && <a href={anikotoLink(mapped, active, label)}
+                target="_blank" rel="noopener noreferrer">{mapped === 212888 ? 'Anikoto E' + active : 'Search Anikoto'} · External <ExternalLink size={13}/></a>}
               <button onClick={() => setPicker(true)}><Search size={15}/> {entry ? 'Change match' : 'Find on AniList'}</button>
               {entry && <a href={'https://anilist.co/anime/' + entry.id} target="_blank" rel="noopener noreferrer">AniList #{entry.id} <ExternalLink size={13}/></a>}
               {error && <button onClick={() => setAttempt(n => n + 1)}>Retry</button>}

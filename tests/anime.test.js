@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airedEpisodes, matchAnime, animeSelection, animeUrl, isAnime, nextAnimeEpisode } from '../src/services/anime.js';
+import { airedEpisodes, anikotoLink, matchAnime, animeSelection, animeUrl, isAnime, nextAnimeEpisode } from '../src/services/anime.js';
 
 test('episode grids follow aired numbers for a single AniList entry', () => {
   assert.equal(airedEpisodes({ status: 'FINISHED', episodes: 37 }), 37);
@@ -31,11 +31,17 @@ test('anime controls support both catalog and full details metadata', () => {
 });
 
 test('all players use the selected AniList entry and anime episode', () => {
-  const choice = animeSelection('aniflow', '21', '62', 'sub');
-  assert.equal(animeUrl(choice), 'https://api.aniflow.cc/embed/ani/21/62/sub');
-  assert.equal(animeUrl({ ...choice, source: 'anikoto', track: 'dub' }), 'https://megaplay.buzz/stream/ani/21/62/dub');
-  assert.equal(animeUrl({ ...choice, source: 'vidplus', track: 'dub' }), 'https://player.vidplus.to/embed/anime/21/62?dub=true');
-  assert.equal(animeUrl({ ...choice, source: 'vidplus' }), 'https://player.vidplus.to/embed/anime/21/62?dub=false');
+  const choice = animeSelection('aniembed', '21', '62', 'sub');
+  assert.equal(animeUrl(choice), 'https://aniembed.se/e/21/62?lang=sub&autoplay=1');
+  assert.equal(animeUrl({ ...choice, source: 'xxiku', track: 'dub' }), 'https://player.xxiku.com/embed/anime/21/62/dub?auto=1');
+});
+
+test('retired servers preserve bookmarks without reloading unavailable players', () => {
+  for (const source of ['anikoto', 'aniflow', 'vidplus']) {
+    assert.deepEqual(animeSelection(source, 21, 62, 'dub'), {source: 'aniembed', aniId: 21, aniEp: 62, track: 'dub'});
+  }
+  assert.equal(anikotoLink(212888, 2, 'Overgeared'), 'https://anikoto.cz/watch/overgeared-a487c/ep-2');
+  assert.equal(anikotoLink(21, 1, 'One Piece'), 'https://anikoto.cz/filter?keyword=One%20Piece');
 });
 
 test('episode offsets follow the current season only', () => {

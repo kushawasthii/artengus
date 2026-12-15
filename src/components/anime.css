@@ -49,6 +49,11 @@
 .anime-actions button { min-height: 46px; padding: 0 21px; background: #222431c7; }
 .anime-view .anime-play, .anime-view .anime-play:hover { background: var(--accent-red); color: #fff; border: 0; font-weight: 750; box-shadow: 0 6px 18px var(--accent-red-glow); }
 .anime-controls { flex-wrap: wrap; gap: 12px; }
+.anime-retry {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: 12px; background: rgba(var(--accent-rgb),.13); padding: 8px 10px;
+  border-radius: 12px; font-size: .83rem;
+}
 .anime-source, .anime-track { background: #0d0f18d9; border: 1px solid #ffffff22; border-radius: 13px; gap: 2px; padding: 4px; }
 .anime-controls button { color: #bec0cf; text-transform: capitalize; border: 0; background: transparent; min-height: 36px; }
 .anime-controls button[aria-pressed=true] { background: #303342; color: white; box-shadow: 0 2px 6px #0004; }
