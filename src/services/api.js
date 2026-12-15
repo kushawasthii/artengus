@@ -1,4 +1,4 @@
-import { fallbackMovies, fallbackTv } from './fallbackData';
+import { fallbackMovies, fallbackTv } from './fallbackData.js';
 
 export const DEFAULT_TMDB_API_KEY = '2c811e91274d1c89577234422d1f8319';
 
@@ -68,8 +68,10 @@ const fetchFromApi = async (endpoint, apiKey, params = {}) => {
     return inflightRequests.get(url);
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
   const requestPromise = (async () => {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
       throw new Error(`TMDB API error (${response.status}): ${response.statusText}`);
     }
@@ -77,6 +79,7 @@ const fetchFromApi = async (endpoint, apiKey, params = {}) => {
     responseCache.set(url, { data, timestamp: Date.now() });
     return data;
   })().finally(() => {
+    clearTimeout(timeout);
     inflightRequests.delete(url);
   });
 
@@ -107,88 +110,45 @@ const getFallbackSeason = (numericTvId, numericSeason) => {
   return { episodes };
 };
 
+const genre = id => ['/discover/movie', 'movie', { with_genres: id, sort_by: 'popularity.desc' }];
+const anime = (type, rated = false) => ['/discover/' + type, type, {
+  with_genres: 16, with_original_language: 'ja',
+  sort_by: rated ? 'vote_average.desc' : 'popularity.desc',
+  'vote_count.gte': rated ? 150 : 20,
+}];
+
+// The browser and the backup endpoint share the same fixed, public catalog.
+const rows = {
+  trending: ['/trending/all/day'],
+  trendingMovies: ['/trending/movie/day', 'movie'],
+  trendingTv: ['/trending/tv/day', 'tv'],
+  actionMovies: genre(28),
+  comedyMovies: genre(35),
+  popularTv: ['/tv/popular', 'tv'],
+  topRatedTv: ['/tv/top_rated', 'tv'],
+  dramaMovies: genre(18),
+  sciFiMovies: genre(878),
+  animeSeries: anime('tv'),
+  topAnimeSeries: anime('tv', true),
+  animeMovies: anime('movie'),
+};
+export const catalogNames = Object.keys(rows);
+
+export async function fetchCatalogRow(name, apiKey) {
+  const [endpoint, type, params] = rows[name];
+  const data = await fetchFromApi(endpoint, resolveApiKey(apiKey), params);
+  const items = type
+    ? data.results.map(item => ({ ...item, media_type: type, animeCatalog: params?.with_original_language === 'ja' }))
+    : data.results.filter(item => item.media_type === 'movie' || item.media_type === 'tv');
+  if (!items.length) throw new Error('Empty catalog row');
+  return items;
+}
+
+export const starterCatalog = {
+  trending: getFallbackCombined(), trendingMovies: fallbackMovies, trendingTv: fallbackTv,
+};
+
 export const api = {
-  getTrending: async (apiKey) => {
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi('/trending/all/day', key);
-      return (data.results || []).filter(
-        (item) => item.media_type === 'movie' || item.media_type === 'tv'
-      );
-    } catch (error) {
-      console.error('Error fetching trending from TMDB:', error);
-      return getFallbackCombined();
-    }
-  },
-
-  getTrendingByType: async (mediaType = 'movie', apiKey) => {
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi(`/trending/${mediaType}/day`, key);
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType }));
-    } catch (error) {
-      console.error(`Error fetching trending ${mediaType}:`, error);
-      return mediaType === 'movie' ? fallbackMovies : fallbackTv;
-    }
-  },
-
-  getPopular: async (mediaType = 'movie', apiKey) => {
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi(`/${mediaType}/popular`, key);
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType }));
-    } catch (error) {
-      console.error(`Error fetching popular ${mediaType} from TMDB:`, error);
-      return mediaType === 'movie' ? fallbackMovies : fallbackTv;
-    }
-  },
-
-  getTopRated: async (mediaType = 'movie', apiKey) => {
-    const sortedFallback = [...(mediaType === 'movie' ? fallbackMovies : fallbackTv)].sort(
-      (a, b) => (b.vote_average || 0) - (a.vote_average || 0)
-    );
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi(`/${mediaType}/top_rated`, key);
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType }));
-    } catch (error) {
-      console.error(`Error fetching top rated ${mediaType} from TMDB:`, error);
-      return sortedFallback;
-    }
-  },
-
-  getByGenre: async (mediaType = 'movie', genreId, apiKey) => {
-    const numericGenre = parseInt(genreId, 10);
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi(`/discover/${mediaType}`, key, {
-        with_genres: numericGenre,
-        sort_by: 'popularity.desc',
-      });
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType }));
-    } catch (error) {
-      console.error(`Error discovering ${mediaType} by genre ${genreId} from TMDB:`, error);
-      const catalog = mediaType === 'movie' ? fallbackMovies : fallbackTv;
-      return catalog.filter((item) => item.genre_ids && item.genre_ids.includes(numericGenre));
-    }
-  },
-
-  getAnime: async (mediaType = 'tv', sortBy = 'popularity.desc', apiKey) => {
-    const key = resolveApiKey(apiKey);
-    try {
-      const data = await fetchFromApi(`/discover/${mediaType}`, key, {
-        with_genres: 16,
-        with_original_language: 'ja',
-        sort_by: sortBy,
-        'vote_count.gte': sortBy === 'vote_average.desc' ? 150 : 20,
-      });
-      return (data.results || []).map((item) => ({ ...item, media_type: mediaType, animeCatalog: true }));
-    } catch (error) {
-      console.error(`Error fetching anime ${mediaType}:`, error);
-      return [];
-    }
-  },
-
   discoverCatalog: async (
     mediaType = 'movie',
     { genreId = 'all', sortBy = 'popularity.desc', year = '', providerId = null, page = 1 } = {},

@@ -171,3 +171,34 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+.hero-skeleton[role="status"] {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+.catalog-notice {
+  position: fixed;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #151620;
+  color: white;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  padding: 6px 6px 6px 14px;
+  font-size: .82rem;
+  width: max-content;
+  max-width: 94vw;
+}
+.catalog-notice button {
+  background: var(--accent-red);
+  color: white;
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 9px;
+}
+.catalog-notice button[aria-label="Dismiss"] { background: transparent; padding: 10px; }

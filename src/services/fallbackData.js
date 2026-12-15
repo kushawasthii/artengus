@@ -1,12 +1,12 @@
 export const fallbackMovies = [
   {
-    id: 823464,
+    id: 693134,
     title: "Dune: Part Two",
     name: "Dune: Part Two",
     media_type: "movie",
     overview: "Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, he endeavors to prevent a terrible future only he can foresee.",
-    poster_path: "/czemb42g1UNj52hgES47Xw5uR2m.jpg",
-    backdrop_path: "/xOM4Z626076I0i2pTL4hOKF65Uk.jpg",
+    poster_path: "/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+    backdrop_path: "/24Ov8wnusgnzXwjV1eDm0Lzo5da.jpg",
     vote_average: 8.3,
     release_date: "2024-02-27",
     genres: ["Science Fiction", "Adventure"],

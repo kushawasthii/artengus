@@ -33,7 +33,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
 
   const hasValidBackdrop = media.backdrop_path && !imgErrorIds[media.id];
   const backdropUrl = hasValidBackdrop
-    ? `https://image.tmdb.org/t/p/original${media.backdrop_path}`
+    ? `https://image.tmdb.org/t/p/w1280${media.backdrop_path}`
     : null;
 
   const isTv = getMediaType(media) === 'tv';
@@ -59,6 +59,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
         <img
           key={media.id}
           src={backdropUrl}
+          fetchPriority="high"
           alt={title}
           className="hero-bg-img animate-fade-in"
           onError={() => setImgErrorIds((prev) => ({ ...prev, [media.id]: true }))}

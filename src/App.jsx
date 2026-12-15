@@ -15,6 +15,7 @@ import MediaCard from './components/MediaCard';
 import {
   api,
   DEFAULT_TMDB_API_KEY,
+  catalogNames, fetchCatalogRow, starterCatalog,
   STREAMING_PROVIDERS,
   MOVIE_GENRES,
   TV_GENRES,
@@ -33,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 
+const EMPTY_ROW = [];
 const ANIME_FILTERS = [
   { id: 'all', label: 'All Anime' },
   { id: 'series', label: 'Popular Series' },
@@ -105,19 +107,14 @@ export default function App() {
     return items;
   }, [watchlist, listType, listSort]);
 
-  // Home Catalog Rows
-  const [trending, setTrending] = useState([]);
-  const [trendingMovies, setTrendingMovies] = useState([]);
-  const [trendingTv, setTrendingTv] = useState([]);
-  const [actionMovies, setActionMovies] = useState([]);
-  const [comedyMovies, setComedyMovies] = useState([]);
-  const [dramaMovies, setDramaMovies] = useState([]);
-  const [sciFiMovies, setSciFiMovies] = useState([]);
-  const [popularTv, setPopularTv] = useState([]);
-  const [topRatedTv, setTopRatedTv] = useState([]);
-  const [animeSeries, setAnimeSeries] = useState([]);
-  const [topAnimeSeries, setTopAnimeSeries] = useState([]);
-  const [animeMovies, setAnimeMovies] = useState([]);
+  const [catalog, setCatalog] = useState({});
+  const [retry, setRetry] = useState(0);
+  const [limited, setLimited] = useState(false);
+  const {
+    trending = EMPTY_ROW, trendingMovies = [], trendingTv = [], actionMovies = [],
+    comedyMovies = [], dramaMovies = [], sciFiMovies = [], popularTv = [],
+    topRatedTv = [], animeSeries = [], topAnimeSeries = [], animeMovies = [],
+  } = catalog;
 
   const searchInputRef = useRef(null);
 
@@ -140,67 +137,62 @@ export default function App() {
     writeStorage('artengus_watch_history', history);
   }, [history]);
 
-  // Fetch main catalog rows
+  // Render each row as it arrives. A slow connection gets local titles while
+  // the remaining requests and the same-origin backup finish independently.
   useEffect(() => {
     if (deferCatalog) return;
     let active = true;
-
-    async function loadAllContent() {
-      setLoading(true);
+    const received = new Set();
+    const controller = new AbortController();
+    let backup;
+    let deadline;
+    setLoading(true);
+    const recover = () => {
+      if (!active || received.size === catalogNames.length) return;
+      if (!received.size) setCatalog(previous => ({ ...starterCatalog, ...previous }));
+      if (apiKey !== DEFAULT_TMDB_API_KEY || backup) return;
+      deadline = setTimeout(() => controller.abort(), 9000);
+      backup = fetch('/api/catalog', { signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          if (!active || !data) return;
+          const missing = {};
+          for (const name of catalogNames) {
+            if (!received.has(name) && Array.isArray(data[name]) && data[name].length) {
+              received.add(name);
+              missing[name] = data[name];
+            }
+          }
+          setCatalog(previous => ({ ...previous, ...missing }));
+        })
+        .catch(() => {}) // Local titles remain available if both routes fail.
+        .finally(() => clearTimeout(deadline));
+    };
+    const timer = setTimeout(recover, 2000);
+    const requests = catalogNames.map(async name => {
       try {
-        const [
-          trendingData,
-          topMoviesData,
-          topSeriesData,
-          actionData,
-          comedyData,
-          popTvData,
-          topTvData,
-          dramaData,
-          sciFiData,
-          animeSeriesData,
-          topAnimeData,
-          animeMoviesData,
-        ] = await Promise.all([
-          api.getTrending(apiKey),
-          api.getTrendingByType('movie', apiKey),
-          api.getTrendingByType('tv', apiKey),
-          api.getByGenre('movie', 28, apiKey),
-          api.getByGenre('movie', 35, apiKey),
-          api.getPopular('tv', apiKey),
-          api.getTopRated('tv', apiKey),
-          api.getByGenre('movie', 18, apiKey),
-          api.getByGenre('movie', 878, apiKey),
-          api.getAnime('tv', 'popularity.desc', apiKey),
-          api.getAnime('tv', 'vote_average.desc', apiKey),
-          api.getAnime('movie', 'popularity.desc', apiKey),
-        ]);
-
+        const items = await fetchCatalogRow(name, apiKey);
         if (!active) return;
-        setTrending(trendingData || []);
-        setTrendingMovies(topMoviesData || []);
-        setTrendingTv(topSeriesData || []);
-        setActionMovies(actionData || []);
-        setComedyMovies(comedyData || []);
-        setPopularTv(popTvData || []);
-        setTopRatedTv(topTvData || []);
-        setDramaMovies(dramaData || []);
-        setSciFiMovies(sciFiData || []);
-        setAnimeSeries(animeSeriesData || []);
-        setTopAnimeSeries(topAnimeData || []);
-        setAnimeMovies(animeMoviesData || []);
-      } catch (error) {
-        console.error('Error loading app content:', error);
-      } finally {
-        if (active) setLoading(false);
+        received.add(name);
+        setCatalog(previous => ({ ...previous, [name]: items }));
+      } catch {
+        recover();
       }
-    }
-
-    loadAllContent();
+    });
+    Promise.all(requests).then(async () => {
+      clearTimeout(timer);
+      await backup;
+      if (!active) return;
+      setLimited(received.size < catalogNames.length);
+      setLoading(false);
+    });
     return () => {
       active = false;
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      controller.abort();
     };
-  }, [apiKey, deferCatalog]);
+  }, [apiKey, deferCatalog, retry]);
 
   // Load filtered Movies catalog when genre/sort changes
   useEffect(() => {
@@ -387,9 +379,10 @@ export default function App() {
   }, []);
 
   const spotlightItems = useMemo(() => {
-    const withBackdrop = trending.filter((item) => item.backdrop_path);
-    return (withBackdrop.length > 0 ? withBackdrop : trending).slice(0, 5);
-  }, [trending]);
+    const titles = trending.length ? trending : Object.values(catalog).find(row => row.length) || [];
+    const withBackdrop = titles.filter((item) => item.backdrop_path);
+    return (withBackdrop.length > 0 ? withBackdrop : titles).slice(0, 5);
+  }, [catalog, trending]);
 
   const filteredSearchResults = useMemo(() => {
     if (searchFilter === 'all') return searchResults;
@@ -401,7 +394,7 @@ export default function App() {
     : null;
 
   const isHomeMode = currentTab === 'home' && !searchQuery.trim();
-  const isInitialSkeleton = loading && trending.length === 0;
+  const isInitialSkeleton = loading && spotlightItems.length === 0;
   const showMovieGrid = movieGenre !== 'all' || movieSort !== 'popularity.desc';
   const showTvGrid = tvGenre !== 'all' || tvSort !== 'popularity.desc';
   const viewedMedia = selectedMedia || activePlayer?.media;
@@ -423,6 +416,13 @@ export default function App() {
       />
 
       <main className={`main-wrapper ${isHomeMode ? 'home-mode' : 'page-mode'}`}>
+        {limited && !searchQuery.trim() && ['home', 'tv', 'movies', 'anime'].includes(currentTab) && (
+          <div className="catalog-notice" role="status">
+            {loading ? 'Reconnecting…' : 'Some titles couldn’t load.'}
+            <button disabled={loading} onClick={() => setRetry(n => n + 1)}>Retry</button>
+            <button aria-label="Dismiss" onClick={() => setLimited(false)}><X size={14} /></button>
+          </div>
+        )}
         {/* SEARCH MODE */}
         {searchQuery.trim().length > 0 ? (
           <div className="search-container">
@@ -545,7 +545,7 @@ export default function App() {
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {isInitialSkeleton ? (
                   <div className="home-skeleton-wrap">
-                    <div className="hero-skeleton netflix-skeleton" />
+                    <div className="hero-skeleton netflix-skeleton" role="status">Loading titles…</div>
                     <div className="row-skeleton-group">
                       <div className="row-skeleton-cards">
                         <div className="movie-card netflix-skeleton" />
