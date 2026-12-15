@@ -153,7 +153,6 @@ export function getNextServerId(currentServerId) {
 }
 
 export function buildEmbedUrl({
-  automatic = false,
   mediaType,
   tmdbId,
   season = 1,
@@ -167,7 +166,6 @@ export function buildEmbedUrl({
   const isTv = mediaType === 'tv';
   const basePath = EMBED_BASE_URL + '/' + titlePath({ mediaType, tmdbId, season, episode });
 
-  if (automatic) return basePath;
   const params = new URLSearchParams();
 
   // Omitting the preference lets the provider pick a different first server.
