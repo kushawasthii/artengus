@@ -1,3 +1,4 @@
+import WatchOptions from './WatchOptions';
 import NativePlayer from './NativePlayer';
 import {Recap} from './TitleTools';
 import React, { useState, useEffect, useMemo, useRef, useEffectEvent } from 'react';
@@ -89,6 +90,8 @@ export default function CinemaPlayer({
   },[sleep]);
   const [iframeLoading, setIframeLoading] = useState(true);
   const [externalActive, setExternalActive] = useState(false);
+  const [automatic, setAutomatic] = useState(false);
+  const [lookup, setLookup] = useState(false);
   const playerName = '1Embed';
   const [idCopied, setIdCopied] = useState(false);
   const externalDialog = useRef(null);
@@ -221,6 +224,7 @@ export default function CinemaPlayer({
   const embedUrl = useMemo(
     () =>
       buildEmbedUrl({
+        automatic,
         mediaType,
         tmdbId: media.id,
         season: currentSeason,
@@ -231,7 +235,7 @@ export default function CinemaPlayer({
         autonext: prefs.autonext,
         color: prefs.color,
       }),
-    [mediaType, media.id, currentSeason, currentEpisode, prefs]
+    [mediaType, media.id, currentSeason, currentEpisode, prefs, automatic]
   );
 
   // Show connection feedback beneath the frame until it loads.
@@ -240,6 +244,7 @@ export default function CinemaPlayer({
   }, [embedUrl, reloadNonce]);
 
   const updatePref = (key, value) => {
+    setAutomatic(false);
     setExternalActive(false);
     setPrefs((prev) => ({ ...prev, [key]: value }));
   };
@@ -250,6 +255,7 @@ export default function CinemaPlayer({
   };
 
   const showAlternatives = () => {
+    setLookup(true);
     setIdCopied(false);
     externalDialog.current.showModal();
     if (!officialSite) {
@@ -259,7 +265,9 @@ export default function CinemaPlayer({
     }
   };
 
-  const retryPlayback = () => {
+  const retryPlayback = (useDefaults = false) => {
+    attempts.current = 0;
+    setAutomatic(useDefaults);
     externalDialog.current.close();
     setExternalActive(false);
     setReloadNonce(n => n + 1);
@@ -354,7 +362,7 @@ export default function CinemaPlayer({
               <span className="player-live-dot" />
               {isTv
                 ? `S${currentSeason} • E${currentEpisode}${activeEpisodeObj?.name ? ` — ${activeEpisodeObj.name}` : ''}`
-                : `${activeServer.name} • 1Embed`}
+                : `${automatic ? 'Automatic' : activeServer.name} • 1Embed`}
             </p>
           </div>
         </div>
@@ -369,11 +377,12 @@ export default function CinemaPlayer({
             <div className="player-control-pill" title="Preferred Streaming Server (Auto-failover enabled)">
               <Server size={13} className="player-control-icon" />
               <select
-                value={prefs.server}
+                value={automatic ? '' : prefs.server}
                 onChange={(e) => updatePref('server', e.target.value)}
                 className="player-select"
                 aria-label="Select streaming server"
               >
+                {automatic && <option value="" disabled>Automatic</option>}
                 {EMBED_SERVERS.map((srv) => (
                   <option key={srv.id} value={srv.id}>
                     {srv.name} ({srv.badge})
@@ -562,7 +571,7 @@ export default function CinemaPlayer({
           {/* Reload Stream */}
           <button
             type="button"
-            onClick={retryPlayback}
+            onClick={() => retryPlayback(false)}
             className="btn-player-icon"
             title="Reload Stream"
             aria-label="Reload Stream"
@@ -586,6 +595,7 @@ export default function CinemaPlayer({
       </header>
 
       <div className="tools transport">
+        {!files.length && <button onClick={showAlternatives}>Playback options</button>}
         <button aria-pressed={theater} onClick={()=>dim(!theater)}>{theater?'Exit theater':'Theater'}</button>
         <select aria-label="Sleep timer" value={sleep} onChange={e=>timer(+e.target.value)}>
           <option value="0">Sleep timer off</option>{[15,30,45,60,90,120].map(n=><option key={n} value={n}>{n} min</option>)}
@@ -599,9 +609,11 @@ export default function CinemaPlayer({
         <h2 id="external-heading">Playback options</h2>
         <p>{title}{isTv && ` · S${currentSeason} E${currentEpisode}`}</p>
         <p>If all servers failed, this {isTv ? 'episode' : 'movie'} may be missing from {playerName}. Try again later or check another service.</p>
-        <button type="button" className="btn-player-icon" onClick={retryPlayback}>
+        <button type="button" className="btn-player-icon" onClick={() => retryPlayback(false)}>
           <RotateCw size={14} /> Retry {playerName}
         </button>
+        <button type="button" className="btn-player-icon" onClick={()=>retryPlayback(true)}>Retry with provider defaults</button>
+        {lookup && <WatchOptions mediaType={mediaType} id={media.id} apiKey={apiKey}/>}
         <h3>External links</h3>
         <p>Opening a link stops this player. New tabs can show ads or redirect you. Availability varies by region.</p>
         {officialSite && (
@@ -609,10 +621,6 @@ export default function CinemaPlayer({
             View on {officialSite.name} <ExternalLink size={16} />
           </a>
         )}
-        <a href={`https://www.themoviedb.org/${mediaType}/${media.id}/watch`}
-          target="_blank" rel="noopener noreferrer" onClick={openExternal}>
-          Where to watch on TMDB <ExternalLink size={16} />
-        </a>
         <a href={vidZeeUrl({ mediaType, tmdbId: media.id, season: currentSeason, episode: currentEpisode })}
           target="_blank" rel="noopener noreferrer" onClick={openExternal}>
           Open on VidZee <ExternalLink size={16} />
@@ -651,7 +659,7 @@ export default function CinemaPlayer({
                   {playerName}
                 </span>
                 <p className="player-loading-text">
-                  Connecting to {activeServer.name}…
+                  Connecting to {automatic ? playerName : activeServer.name}…
                 </p>
               </div>
             </div>

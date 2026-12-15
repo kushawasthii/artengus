@@ -33,3 +33,9 @@ test('external movie links omit episode numbers', () => {
   assert.equal(vidZeeUrl(title), 'https://player.vidzee.wtf/embed/movie/550');
   assert.equal(vidLinkUrl(title), 'https://vidlink.pro/movie/550');
 });
+
+test('provider defaults retry preserves the title and episode and drops overrides', () => {
+  const prefs = {automatic:true,server:'s3',audio:'hi',autoplay:true,autonext:true,color:'123456'};
+  assert.equal(buildEmbedUrl({...prefs,mediaType:'movie',tmdbId:1368337}), 'https://1embed.lol/movie/1368337');
+  assert.equal(buildEmbedUrl({...prefs,mediaType:'tv',tmdbId:12,season:3,episode:7}), 'https://1embed.lol/tv/12/3/7');
+});

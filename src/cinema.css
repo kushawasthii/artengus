@@ -365,3 +365,6 @@ summary {
   text-decoration: underline;
   font-size: inherit;
 }
+
+.external-players > .btn-player-icon:not(:first-child){width:auto;padding:8px 12px;margin:4px;display:inline-flex;gap:6px}
+.external-players{overflow:auto}
