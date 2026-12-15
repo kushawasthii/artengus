@@ -1,3 +1,4 @@
+import TitleTools from './TitleTools';
 import React, { useState, useEffect } from 'react';
 import { X, Link2, Play, Plus, Check, Star, Server, Film, Languages } from 'lucide-react';
 import { api } from '../services/api';
@@ -8,7 +9,7 @@ export default function DetailsModal({
   media,
   selectedSeason,
   setSelectedSeason,
-  onClose,
+  onOpen,onClose,
   onPlay,
   inWatchlist,
   onToggleWatchlist,
@@ -273,6 +274,7 @@ export default function DetailsModal({
             <button className="filter-pill copy-title" type="button" onClick={copyLink} aria-live="polite">
               <Link2 size={15} /> {copyStatus}
             </button>
+            <TitleTools {...{media,details,apiKey,cast,onOpen}}/>
             <div className="modal-grid">
               <div className="modal-left-col">
                 <div className="hero-meta-row" style={{ fontSize: '0.82rem' }}>

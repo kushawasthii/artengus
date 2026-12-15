@@ -48,7 +48,7 @@ export function anikotoLink(id, episode, title) {
 }
 
 const fields = `id title { english romaji native } format episodes status startDate { year }
-  nextAiringEpisode { episode } coverImage { large } bannerImage`;
+  idMal nextAiringEpisode { episode airingAt } coverImage { large } bannerImage`;
 const searchQuery = `query SearchAnime($title: String!) {
   Page(perPage: 24) {
     media(type: ANIME, search: $title, isAdult: false, sort: SEARCH_MATCH) { ${fields} }
@@ -66,7 +66,7 @@ const entryQuery = `query AnimeEpisodes($id: Int!) {
 
 const cache = new Map();
 async function request(query, variables) {
-  const key = JSON.stringify(variables);
+  const key = query+JSON.stringify(variables);
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.promise;
   const promise = fetch('https://graphql.anilist.co', {
@@ -115,3 +115,11 @@ export function matchAnime(results, media, movie) {
     (candidates.length === 1 && (!year || Math.abs(candidates[0].startDate?.year - year) <= 1) ? candidates[0] : null);
 }
  
+
+export async function seasonal(ranked){
+ const date=new Date();
+ const season=['WINTER','SPRING','SUMMER','FALL'][Math.floor(date.getMonth()/3)];
+ const params=ranked?'season:'+season+',seasonYear:'+date.getFullYear()+',sort:SCORE_DESC':'status:RELEASING,sort:POPULARITY_DESC';
+ const data=await request('query { Page(perPage: 50){media(type:ANIME,isAdult:false,'+params+'){'+fields+' averageScore }}}',{});
+ return ranked?data.Page.media:data.Page.media.filter(x=>x.nextAiringEpisode).sort((a,b)=>a.nextAiringEpisode.airingAt-b.nextAiringEpisode.airingAt);
+}

@@ -1,3 +1,5 @@
+import {AnimeGuide} from './AnimeCalendar';
+import {privateMode,scoped} from '../services/library';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { preconnect } from 'react-dom';
 import { anikotoLink } from '../services/anime';
@@ -66,7 +68,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
   const current = player?.anime;
   const playing = Boolean(player);
   const view = useRef(null);
-  const key = ['artengus_anime', getMediaType(media), media.id, season].join('_');
+  const key = [scoped('artengus_anime'), getMediaType(media), media.id, season].join('_');
   const [saved] = useState(() => readStorage(key, {}) || {});
   const [chosen, setChosen] = useState(current?.aniId || saved.aniId);
   const [entry, setEntry] = useState(null);
@@ -170,7 +172,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
       changeAnime({ source, aniId: entry.id, aniEp: active, track });
       return;
     }
-    writeStorage(key, { aniId: entry.id, source, track, filter, last: active });
+    if(!privateMode())writeStorage(key, { aniId: entry.id, source, track, filter, last: active });
     if (playing && title && current) onProgressUpdate(media, season, active, current);
   }, [entry, chosen, count, current, active, track, filter, source, key, title, media, season, playing, changeAnime, onProgressUpdate]);
 
@@ -270,6 +272,7 @@ export default function AnimeView({ media, player, onClose, onPlay, changeAnime,
               {ANIME_PLAYERS.filter(p => p.id !== source).map(p =>
                 <button key={p.id} onClick={() => select({ source: p.id })}>Try {p.name}</button>)}
             </div>}
+            <AnimeGuide entry={entry} active={active}/>
             <div className="anime-mapping">
               {label && <a href={anikotoLink(mapped, active, label)}
                 target="_blank" rel="noopener noreferrer">{mapped === 212888 ? 'Anikoto E' + active : 'Search Anikoto'} · External <ExternalLink size={13}/></a>}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Search,
   Heart,
-  Settings,
+  UserRound, Settings,
   Wifi,
   WifiOff,
   X,
@@ -19,7 +19,7 @@ export default function Navbar({
   searchQuery,
   setSearchQuery,
   apiKey,
-  onSettingsClick,
+  onStudio,onSettingsClick,
   watchlistCount = 0,
   searchInputRef,
 }) {
@@ -154,7 +154,7 @@ export default function Navbar({
             )}
           </button>
 
-          {/* Settings Button */}
+          <button className="navbar-icon-btn" onClick={onStudio} aria-label="My cinema" title="My cinema"><UserRound size={17}/></button>
           <button
             type="button"
             onClick={onSettingsClick}
