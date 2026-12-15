@@ -1,16 +1,35 @@
-# React + Vite
+# Artengus
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A React and Vite app for discovering movies, series and anime.
 
-Currently, two official plugins are available:
+## Movie night
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+On Home, open **Find your mood** to filter the loaded catalog by genre, format and minimum rating. Choose **My List only** to draw from saved titles or **Hide recent plays** to exclude your recent history. **Surprise me** picks a match and **Pick again** avoids repeating the last result when alternatives exist.
 
-## React Compiler
+The **Because you watched** row ranks titles by shared genres with a recent play, then by rating. Viewing history, saved titles and appearance settings live in this browser.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Appearance
 
-## Expanding the Oxlint configuration
+Open Settings to change the theme, lighting, blur, corner radius and motion. High performance mode enables video on hover. Balanced uses artwork for card previews. Low turns off video previews and effects. Touch users can hold a card for quick actions.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Development
+
+Use Node.js 22.12 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+The catalog uses TMDB. A personal TMDB key can be set in Settings. Trailer playback depends on YouTube embed availability. The app falls back to artwork and a limited local catalog if services are unavailable.
+
+## Verification
+
+```sh
+npm test
+npm run lint
+npm run build
+npm run test:ui
+```
+
+The UI suite starts its own local Vite server and uses an installed Google Chrome browser at desktop and mobile viewport sizes. Live catalog checks require network access.

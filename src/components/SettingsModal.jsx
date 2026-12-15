@@ -1,3 +1,4 @@
+import {AppearanceControls} from '../Appearance';
 import React, { useState } from 'react';
 import {
   X,
@@ -152,18 +153,7 @@ export default function SettingsModal({
           </div>
         </div>
 
-        <fieldset className="palette-field">
-          <legend>Color theme</legend>
-          <div>
-            {['Crimson', 'Iris', 'Ocean', 'Amber'].map(name => (
-              <button key={name} type="button" data-swatch={name.toLowerCase()}
-                onClick={() => onThemeChange(name.toLowerCase())}
-                aria-pressed={name.toLowerCase() === theme}>
-                <span />{name}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <AppearanceControls theme={theme} onThemeChange={onThemeChange}/>
         {!animePage && <>
         <div className="settings-info-box">
           <Info size={18} />

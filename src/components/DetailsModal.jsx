@@ -119,9 +119,8 @@ export default function DetailsModal({
     writeStorage('artengus_player_prefs', next);
   };
 
-  const rawVote = details?.vote_average ?? media.vote_average ?? 8.5;
-  const rating = (rawVote * 10).toFixed(0);
-  const voteScore = rawVote.toFixed(1);
+  const rawVote = details?.vote_average ?? media.vote_average ?? 0;
+  const voteScore = rawVote ? rawVote.toFixed(1) : 'NR';
   const releaseDate =
     details?.release_date ||
     details?.first_air_date ||
@@ -281,7 +280,6 @@ export default function DetailsModal({
                     <Star size={11} fill="#fbbf24" color="#fbbf24" />
                     <span>{voteScore}</span>
                   </span>
-                  <span className="match-tag">{rating}% Match</span>
                   <span>{year}</span>
                   {runtimeString ? (
                     <span className="modal-runtime">{runtimeString}</span>
@@ -292,7 +290,6 @@ export default function DetailsModal({
                       </span>
                     )
                   )}
-                  <span className="hero-meta-badge">4K / HD</span>
                 </div>
 
                 <p className="modal-synopsis">
@@ -315,8 +312,9 @@ export default function DetailsModal({
                   <div className="modal-meta-block">
                     <span className="label">Starring</span>
                     <div className="modal-chips-row" style={{ marginTop: '6px' }}>
-                      {cast.slice(0, 5).map((actor) => (
-                        <span key={actor.name} className="modal-cast-chip">
+                      {cast.map((actor) => (
+                        <span key={actor.id||actor.name} className="modal-cast-chip">
+                          {actor.profile_path&&<img loading="lazy" alt="" src={"https://image.tmdb.org/t/p/w185"+actor.profile_path}/>}
                           {actor.name}
                         </span>
                       ))}

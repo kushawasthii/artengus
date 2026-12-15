@@ -149,6 +149,12 @@ export const starterCatalog = {
 };
 
 export const api = {
+  async artwork(type,id,key) {
+    try {
+      const data=await fetchFromApi('/'+type+'/'+id+'/images',resolveApiKey(key),{'include_image_language':'en,null'});
+      return data.logos?.find(logo=>logo.iso_639_1==='en')?.file_path;
+    } catch { return null; }
+  },
   discoverCatalog: async (
     mediaType = 'movie',
     { genreId = 'all', sortBy = 'popularity.desc', year = '', providerId = null, page = 1 } = {},

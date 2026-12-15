@@ -1,9 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { Play, Info, Plus, Check, ChevronLeft, ChevronRight, Star, Sparkles } from 'lucide-react';
+import { useAppearance } from '../useAppearance';
+import Trailer from './Trailer';
+import { api } from '../services/api';
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, Info, Plus, Check, ChevronLeft, ChevronRight, Star, Sparkles, Pause } from 'lucide-react';
 import { getMediaType, isSameMedia } from '../services/storage';
 import { isAnime } from '../services/anime';
 
-export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist = [], onToggleWatchlist }) {
+export default function HeroBanner({
+  items = [],
+  onPlay,
+  onInfoClick,
+  watchlist = [],
+  onToggleWatchlist,
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [imgErrorIds, setImgErrorIds] = useState({});
@@ -14,17 +23,49 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
     setActiveIndex(0);
   }, [items]);
 
-  useEffect(() => {
-    if (slides.length <= 1 || isPaused) return;
-    const timer = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % slides.length);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, [slides.length, isPaused]);
-
-  if (slides.length === 0) return null;
-
   const media = slides[activeIndex] || slides[0];
+  const { setHero, blocked, preview, still, video, prefs, apiKey } = useAppearance();
+  const section = useRef(null),
+    start = useRef(null);
+  const [visible, show] = useState(false);
+  const [logo, setLogo] = useState(null);
+  const [previous, setPrevious] = useState(null);
+  const hasMedia = Boolean(media);
+  const running = visible && !blocked && !preview && !isPaused && !still;
+  const autoplay = video && prefs.autoplay;
+  const duration = autoplay ? 28000 : 9000;
+  useEffect(() => {
+    if (!section.current) return;
+    const observer = new IntersectionObserver(([entry]) => show(entry.intersectionRatio >= 0.25), {
+      threshold: 0.25,
+    });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, [hasMedia]);
+  useEffect(() => {
+    if (!media) return;
+    setHero(media);
+    let active = true;
+    setLogo(null);
+    api.artwork(getMediaType(media), media.id, apiKey).then((path) => {
+      if (active) setLogo(path);
+    });
+    return () => {
+      active = false;
+      setHero(null);
+    };
+  }, [media, setHero, apiKey]);
+  useEffect(() => {
+    if (!running || slides.length < 2) return;
+    const timer = setTimeout(() => setActiveIndex((i) => (i + 1) % slides.length), duration);
+    return () => clearTimeout(timer);
+  }, [running, activeIndex, slides.length, duration]);
+  const path = slides[(activeIndex + 1) % slides.length]?.backdrop_path;
+  useEffect(() => {
+    if (path && running && !navigator.connection?.saveData)
+      new Image().src = 'https://image.tmdb.org/t/p/w1280' + path;
+  }, [path, running]);
+  if (!media) return null;
   const title = media.title || media.name || 'Untitled';
   const overview = media.overview || 'No synopsis available.';
   const voteScore = media.vote_average ? media.vote_average.toFixed(1) : 'NR';
@@ -32,9 +73,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
   const year = releaseDate ? releaseDate.split('-')[0] : 'N/A';
 
   const hasValidBackdrop = media.backdrop_path && !imgErrorIds[media.id];
-  const backdropUrl = hasValidBackdrop
-    ? `https://image.tmdb.org/t/p/w1280${media.backdrop_path}`
-    : null;
+  const backdropUrl = hasValidBackdrop ? `https://image.tmdb.org/t/p/w1280${media.backdrop_path}` : null;
 
   const isTv = getMediaType(media) === 'tv';
   const typeLabel = isAnime(media) ? 'Anime' : isTv ? 'TV Series' : 'Movie';
@@ -51,17 +90,39 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
   return (
     <section
       className="hero-section"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      ref={section}
+      aria-label="Featured titles"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') handlePrev();
+        if (e.key === 'ArrowRight') handleNext();
+      }}
+      onTouchStart={(e) => {
+        start.current = e.touches[0];
+      }}
+      onTouchEnd={(e) => {
+        const end = e.changedTouches[0];
+        if (!start.current) return;
+        const dx = end.clientX - start.current.clientX;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(end.clientY - start.current.clientY)) {
+          if (dx < 0) handleNext();
+          else handlePrev();
+        }
+      }}
     >
       {/* Backdrop Image or Rich Ambient Fallback */}
+      {previous && previous !== backdropUrl && backdropUrl && (
+        <img className="hero-bg-img" src={previous} alt="" />
+      )}
       {backdropUrl ? (
         <img
           key={media.id}
           src={backdropUrl}
           fetchPriority="high"
+          onAnimationEnd={(event) => {
+            if (event.animationName === 'reveal') setPrevious(backdropUrl);
+          }}
           alt={title}
-          className="hero-bg-img animate-fade-in"
+          className="hero-bg-img current-art"
           onError={() => setImgErrorIds((prev) => ({ ...prev, [media.id]: true }))}
         />
       ) : (
@@ -69,6 +130,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
       )}
 
       {/* Dynamic Ambient Gradient Shadow Mask */}
+      {running && autoplay && <Trailer key={'video-' + media.id} media={media} />}
       <div className="hero-overlay-mask" />
       <div className="hero-ambient-glow" />
 
@@ -79,7 +141,18 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
           <span>In the spotlight</span>
         </div>
 
-        <h1 className="hero-title">{title}</h1>
+        <h1 className="hero-title">
+          {logo ? (
+            <img
+              className="title-art"
+              src={'https://image.tmdb.org/t/p/w500' + logo}
+              alt={title}
+              onError={() => setLogo(null)}
+            />
+          ) : (
+            title
+          )}
+        </h1>
         <div className="hero-meta-row">
           <span className="hero-spotlight-pill">
             <Star size={11} fill="#fbbf24" color="#fbbf24" />
@@ -117,7 +190,7 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
       </div>
 
       {/* Carousel Controls */}
-      {slides.length > 1 && (
+      {(slides.length > 1 || autoplay) && (
         <div className="hero-carousel-controls">
           <button
             type="button"
@@ -128,10 +201,24 @@ export default function HeroBanner({ items = [], onPlay, onInfoClick, watchlist 
             <ChevronLeft size={16} />
           </button>
 
-          <div className="hero-carousel-dots">
+          {!still && (
+            <button
+              className="hero-carousel-arrow"
+              aria-label={isPaused ? 'Resume preview' : 'Pause preview'}
+              onClick={() => setIsPaused(!isPaused)}
+            >
+              {isPaused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+          )}
+          <div
+            className="hero-carousel-dots"
+            style={{ '--duration': duration + 'ms' }}
+            data-running={running}
+          >
             {slides.map((slide, idx) => (
               <button
                 type="button"
+                title={slide.title || slide.name}
                 key={slide.id}
                 onClick={() => setActiveIndex(idx)}
                 className={`hero-dot ${idx === activeIndex ? 'active' : ''}`}

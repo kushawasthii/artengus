@@ -1,7 +1,10 @@
+import Discovery from './components/Discovery';
 import { useNavigation } from './services/navigation';
 import { ANIME_PLAYERS, isAnime } from './services/anime';
 import AnimeView from './components/AnimeView';
 import './theme.css';
+import './premium.css';
+import {Appearance} from './Appearance';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -49,7 +52,7 @@ const SEARCH_FILTERS = [
 ];
 
 export default function App() {
-  const [theme, setTheme] = useState(() => readStorage('artengus_theme', 'crimson'));
+  const [theme, setTheme] = useState(() => readStorage('artengus_theme', 'midnight'));
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     writeStorage('artengus_theme', theme);
@@ -330,7 +333,14 @@ export default function App() {
     };
   }, [hasOverlay]);
 
+  const [notice,notify]=useState(null);
+  useEffect(()=>{
+    if(!notice)return;
+    const timer=setTimeout(()=>notify(null),3500);
+    return ()=>clearTimeout(timer);
+  },[notice]);
   const handleToggleWatchlist = useCallback((media) => {
+    notify(media);
     setWatchlist((prev) => {
       const exists = prev.some((item) => isSameMedia(item, media));
       if (exists) {
@@ -402,7 +412,12 @@ export default function App() {
   const animePage = currentTab === 'anime' || animeMode;
 
   return (
+    <Appearance theme={theme} media={viewedMedia} blocked={hasOverlay} apiKey={apiKey}>
     <div className="app-container">
+      {notice&&<aside className="saved-toast" role="status">
+        <span>{watchlist.some(w=>isSameMedia(w,notice))?'Added to My List':'Removed from My List'} · {notice.title||notice.name}</span>
+        <button onClick={()=>{handleToggleWatchlist(notice);notify(null)}}>Undo</button>
+      </aside>}
       {!deferCatalog && <div inert={hasOverlay} style={{ display: 'contents' }}>
       <Navbar
         currentTab={currentTab}
@@ -415,7 +430,7 @@ export default function App() {
         searchInputRef={searchInputRef}
       />
 
-      <main className={`main-wrapper ${isHomeMode ? 'home-mode' : 'page-mode'}`}>
+      <main key={searchQuery.trim() ? "search" : currentTab} className={`main-wrapper ${isHomeMode ? 'home-mode' : 'page-mode'}`}>
         {limited && !searchQuery.trim() && ['home', 'tv', 'movies', 'anime'].includes(currentTab) && (
           <div className="catalog-notice" role="status">
             {loading ? 'Reconnecting…' : 'Some titles couldn’t load.'}
@@ -643,6 +658,15 @@ export default function App() {
                           onRemoveHistory={handleRemoveHistory}
                         />
                       )}
+
+                      <Discovery
+                        catalog={catalog}
+                        history={history}
+                        watchlist={watchlist}
+                        onToggleWatchlist={handleToggleWatchlist}
+                        onMediaClick={setSelectedMedia}
+                        onPlayClick={handlePlayMedia}
+                      />
 
                       <TopTenRow
                         title="Top 10 Movies Today"
@@ -1186,5 +1210,6 @@ export default function App() {
         />
       )}
     </div>
+    </Appearance>
   );
 }
